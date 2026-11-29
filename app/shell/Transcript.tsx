@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import type { PlanUsageWindow, ToolData, ToolPeek, AskQuestion, AskAnswers, PermissionDecision, SuggestionCard, IssueReportCard } from "@/lib/types";
 import { Icon } from "../icons";
-import { Markdown, type MarkdownLinks } from "../Markdown";
+import { Markdown, MarkdownImage, type MarkdownLinks } from "../Markdown";
 import { jget } from "./api";
 import { PriPill } from "./shared";
 import { blockedNote, clockTime, diffCls, isBlocking, splitAttachments } from "./format";
@@ -81,7 +81,9 @@ function PeekView({ peek, expandable, onExpand }: { peek: ToolPeek; expandable: 
 // is the entry point that doesn't go through git: `data.file` is set by the
 // runner from the path the agent wrote, so a gitignored scratch doc, which
 // the Changes tab never lists, is reachable the moment the Write lands.
-function ToolView({ data, onCollaborate }: { data: ToolData; onCollaborate?: (file: string) => void }) {
+// `data.image` is an image the call showed the agent, loaded from the task's
+// checkout through the same path rules a markdown image follows.
+function ToolView({ data, onCollaborate, links }: { data: ToolData; onCollaborate?: (file: string) => void; links?: MarkdownLinks }) {
   const [open, setOpen] = useState(false);
   const hasDiff = !!data.diff?.length;
   const expandable = !!(data.detail || hasDiff || data.result !== undefined);
@@ -106,6 +108,11 @@ function ToolView({ data, onCollaborate }: { data: ToolData; onCollaborate?: (fi
         )}
       </div>
       {data.peek && !showBody && <PeekView peek={data.peek} expandable={expandable} onExpand={() => setOpen(true)} />}
+      {data.image && !data.isError && (
+        <div className="tool-image">
+          <MarkdownImage src={data.image} alt="" links={links} />
+        </div>
+      )}
       {showBody && (
         <div className="tool-body">
           {data.detail && <pre className="tool-pre">{data.detail}</pre>}
@@ -759,7 +766,7 @@ export const MessageView = memo(function MessageView({ m, initial, hideWho, runn
     // result are still what happened, and the proposal is the artifact it left.
     return (
       <div className="msg msg-tool" data-message-id={m.id} tabIndex={-1}>
-        <ToolView data={data} onCollaborate={onCollaborate} />
+        <ToolView data={data} onCollaborate={onCollaborate} links={links} />
         {data.suggestion && <SuggestionView data={data} actions={suggestionActions} />}
         {data.issueReport && <IssueReportView data={data} />}
       </div>

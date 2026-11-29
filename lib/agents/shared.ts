@@ -590,6 +590,20 @@ export function resultText(content: unknown): string {
   return content == null ? "" : JSON.stringify(content);
 }
 
+// The path a Read call names, when the call is a Read. The result of that call
+// decides whether it was an image (see resultHasImage).
+export function readFilePath(name: string, input: Record<string, unknown> | undefined): string | undefined {
+  if (name !== "Read" || !input) return undefined;
+  const p = input.file_path ?? input.path;
+  return typeof p === "string" && p ? p : undefined;
+}
+
+// True when a tool_result's content carries an image block. resultText drops
+// these, so the caller records the image by path instead of by its bytes.
+export function resultHasImage(content: unknown): boolean {
+  return Array.isArray(content) && content.some((b) => !!b && typeof b === "object" && (b as { type?: unknown }).type === "image");
+}
+
 // ---------- the "Refresh tag" plan (lib/tagRefresh.ts) ----------
 //
 // The prompt and parser live here rather than in each driver, unlike the older

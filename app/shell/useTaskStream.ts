@@ -204,7 +204,7 @@ export function useTaskStream({ selTask, selProjRef, setTaskRunning, setTasks, s
           ...prev,
           [taskId]: arr.map((m) => {
             if (m.role !== "tool" || (m.id !== ev.msgId && m.toolId !== ev.id)) return m;
-            try { const d = JSON.parse(m.content) as ToolData; d.result = ev.content; d.isError = ev.isError; if (ev.peek) d.peek = ev.peek; return { ...m, content: JSON.stringify(d) }; } catch { return m; }
+            try { const d = JSON.parse(m.content) as ToolData; d.result = ev.content; d.isError = ev.isError; if (ev.peek) d.peek = ev.peek; if (ev.image) d.image = ev.image; return { ...m, content: JSON.stringify(d) }; } catch { return m; }
           }),
         };
       });

@@ -84,6 +84,8 @@ import {
   formatAnswers,
   makeQueue,
   resultText,
+  readFilePath,
+  resultHasImage,
   clip,
   clipKeepTail,
   buildTagRefreshPrompt,
@@ -873,6 +875,8 @@ async function* runTurn(
   // answer one of these itself without the call ever reaching a handler, and
   // this is the only place that is visible (see lib/agentToolGuard.mjs).
   const calandriaCalls = new Map<string, string>();
+  // tool_use id -> the path a Read call named, so its result can show the image.
+  const readPaths = new Map<string, string>();
   // How many of those the CLI answered itself this turn. The runner puts it
   // on the `turn ok` line, so a turn whose Calandria calls all failed is
   // findable by one field instead of by the per-call warnings above it.
@@ -1552,6 +1556,8 @@ async function* runTurn(
               const { title, detail, peek, diff, resultKind, file } = describeToolUse(block.name, block.input as Record<string, unknown>);
               if (resultKind) resultKinds.set(block.id, resultKind);
               if (isCalandriaToolName(block.name)) calandriaCalls.set(block.id, block.name);
+              const readPath = readFilePath(block.name, block.input as Record<string, unknown>);
+              if (readPath) readPaths.set(block.id, readPath);
               // The tool's own name travels with the row, so the runner can
               // match on it to settle a suggestion card onto a suggest_task
               // call instead of matching the title, which is human prose.
@@ -1602,9 +1608,14 @@ async function* runTurn(
                 // non-zero exit sits at the end, and a head-only clip would
                 // drop it, leaving a long failed command reading as good
                 // output under a red ✗ with nothing to explain it.
-                const peek = b.is_error ? summarizeFailure(raw) : kind ? summarizeResult(kind, raw) : undefined;
+                // An image result carries no text, so a line count would read
+                // "Read 0 lines"; it is peeked as what it was instead.
+                const viewed = !b.is_error && resultHasImage(b.content);
+                const peek = b.is_error ? summarizeFailure(raw) : viewed ? { kind: "count" as const, text: "Viewed image" } : kind ? summarizeResult(kind, raw) : undefined;
                 const content = b.is_error ? clipKeepTail(raw, 6000) : clip(raw, 6000);
-                queue.push({ type: "tool_result", id: b.tool_use_id, content, isError: !!b.is_error, peek, ...(cutOff ? { cutOff: true } : {}) });
+                const image = viewed ? readPaths.get(b.tool_use_id) : undefined;
+                readPaths.delete(b.tool_use_id);
+                queue.push({ type: "tool_result", id: b.tool_use_id, content, isError: !!b.is_error, peek, ...(cutOff ? { cutOff: true } : {}), ...(image ? { image } : {}) });
               }
             }
           }

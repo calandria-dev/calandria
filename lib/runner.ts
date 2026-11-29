@@ -1073,8 +1073,12 @@ async function run(task: Task, project: Project, userText: string, syncNote: str
           t.data.result = ev.content;
           t.data.isError = ev.isError;
           if (ev.peek) t.data.peek = ev.peek;
+          // Same placement rule as `file`: only a path inside the worktree is
+          // kept, in the form the raw file route takes.
+          const image = ev.image ? worktreeRelative(task.worktree_path, ev.image) ?? undefined : undefined;
+          if (image) t.data.image = image;
           updateMessage(t.dbId, JSON.stringify(t.data));
-          publish(id, { ...ev, msgId: t.dbId, generation: gen });
+          publish(id, { ...ev, image, msgId: t.dbId, generation: gen });
         }
       } else if (ev.type === "ask") {
         // Persist the question (with its id) so a page reload can re-render
