@@ -64,7 +64,7 @@ function fileAwareLink(links: MarkdownLinks) {
 // raw file route; a web or data: image loads as written. A path that resolves
 // nowhere, or a file the route can't serve, renders as a labelled placeholder
 // in place of a broken-image icon. A loaded local image links to its full size.
-function MarkdownImage({ src, alt, title, links }: { src: string; alt: string; title?: string; links?: MarkdownLinks }) {
+export function MarkdownImage({ src, alt, title, links }: { src: string; alt: string; title?: string; links?: MarkdownLinks }) {
   const source = useMemo(() => imageSource(src, links), [src, links]);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [source]);

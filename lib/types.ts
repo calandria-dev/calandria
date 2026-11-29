@@ -765,7 +765,9 @@ export type StreamEvent =
   | { type: "tool"; id: string; name?: string; title: string; detail: string; peek?: ToolPeek; diff?: DiffLine[]; file?: string }
   // `cutOff`: the agent CLI answered this call itself and it never reached
   // Calandria (lib/agentToolGuard.mjs); `content` is the driver's rewrite.
-  | { type: "tool_result"; id: string; content: string; isError: boolean; peek?: ToolPeek; cutOff?: boolean }
+  // `image`: the path of an image file the call showed the agent (a Read of a
+  // PNG); the driver's absolute path, re-rooted to the worktree by the runner.
+  | { type: "tool_result"; id: string; content: string; isError: boolean; peek?: ToolPeek; cutOff?: boolean; image?: string }
   // A fragment of a running command's output, `id` being the tool_use id of
   // the row it belongs to. The second ephemeral event, on the same rule as
   // `assistant_delta`: published to whoever is watching, never persisted. The
@@ -972,6 +974,11 @@ export interface ToolData {
   // so the transcript's Collaborate button never points the file route at
   // something it would refuse. Absent on older rows and on non-file tools.
   file?: string;
+  // Worktree-relative path of an image the call showed the agent (a Read whose
+  // result carried an image block). Only the path persists, never the bytes:
+  // the card loads it from the raw file route and shows a placeholder once
+  // the file is gone. Absent when the path is outside the worktree.
+  image?: string;
   // Present when this "tool" message is an AskUserQuestion prompt. `id` is
   // the tool_use id, stored here so it survives a reload since there's no DB
   // column for it. `answers` is absent while awaiting the user, set once
