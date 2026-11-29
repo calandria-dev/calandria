@@ -155,3 +155,36 @@ test("a blocked suggestion offers Add but not Start", async ({ page, request }) 
   expect(done.ok()).toBe(true);
   await expect(row.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
 });
+
+// The tray's status filter narrows the rows to one state, and each card names
+// where it runs and, when blocked, what it waits on.
+test("the tray filters by status and names what blocks a suggestion", async ({ page, request }) => {
+  const blockerTitle = `Cut the schema ${uid()}`;
+  const blocker = await createTask(request, { projectId, title: blockerTitle, description: "must finish first" });
+  const blockedTitle = `Waits on schema ${uid()}`;
+  const blocked = await createTask(request, { projectId, title: blockedTitle, description: "waits", suggested: true });
+  const dep = await request.patch(`/api/tasks/${blocked.id}`, { data: { depends_on: [blocker.id] } });
+  expect(dep.ok()).toBe(true);
+  const freeTitle = `Free to start ${uid()}`;
+  await createTask(request, { projectId, title: freeTitle, description: "nothing in the way", suggested: true });
+
+  await openProject(page);
+  const blockedRow = trayRow(page, blockedTitle);
+  const freeRow = trayRow(page, freeTitle);
+  await expect(blockedRow.locator(".sg-blocked")).toHaveText(`Blocked by ${blockerTitle}`);
+  await expect(freeRow.locator(".sg-blocked")).toHaveCount(0);
+  await expect(freeRow.locator(".sg-facts")).toContainText("Default model");
+
+  const filter = page.locator(".sg-filter");
+  await filter.getByRole("button", { name: /^Blocked/ }).click();
+  await expect(blockedRow).toBeVisible();
+  await expect(freeRow).toHaveCount(0);
+
+  await filter.getByRole("button", { name: /^Available/ }).click();
+  await expect(freeRow).toBeVisible();
+  await expect(blockedRow).toHaveCount(0);
+
+  await filter.getByRole("button", { name: /^All/ }).click();
+  await expect(blockedRow).toBeVisible();
+  await expect(freeRow).toBeVisible();
+});

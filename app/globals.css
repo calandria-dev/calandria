@@ -1044,6 +1044,23 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:n
 .sug.withdrawn:hover{opacity:1;}
 .sug.withdrawn .sg-name{text-decoration:line-through;text-decoration-thickness:1px;color:var(--ink-3);}
 .sug .sg-why.gone{font-style:italic;color:var(--ink-3);}
+/* Status filter under the tray header: one pressed button, counts beside each. */
+.sg-filter{display:flex;flex-wrap:wrap;gap:4px;padding:0 13px 8px;}
+.sg-fbtn{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.03em;color:var(--accent-ink);padding:3px 8px;border-radius:999px;border:1px solid rgba(194,96,60,.3);background:transparent;}
+.sg-fbtn:hover:not(:disabled){background:rgba(194,96,60,.1);}
+.sg-fbtn.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+.sg-fbtn:disabled{opacity:.4;cursor:default;}
+.sg-fcount{font-weight:700;opacity:.75;}
+.sg-empty{padding:9px 13px;border-top:1px solid rgba(194,96,60,.18);font-size:11px;color:var(--ink-3);}
+.sg-reset{color:var(--accent-ink);text-decoration:underline;font-size:11px;padding:0;}
+/* Where the suggestion runs (environment mark, model, effort), one quiet line
+   under the title. Nowrap facts wrap as whole units on a narrow column. */
+.sg-facts{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;margin-top:3px;font-family:var(--mono);font-size:10px;color:var(--ink-3);}
+.sg-facts .agent-badge svg{width:12px;height:12px;}
+.sg-fact{white-space:nowrap;}
+.sg-fact + .sg-fact::before{content:"·";margin-right:8px;color:var(--ink-4);}
+.sg-blocked{display:flex;align-items:flex-start;gap:4px;margin-top:3px;font-size:10.5px;font-weight:600;color:var(--accent-ink);}
+.sg-blocked svg{flex:0 0 auto;width:11px;height:11px;margin-top:2px;}
 
 /* empty state */
 .empty{padding:40px 24px;text-align:center;color:var(--ink-3);}

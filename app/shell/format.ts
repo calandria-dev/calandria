@@ -405,6 +405,22 @@ export const isWithdrawn = (t: TaskRow) => !!t.suggested && t.status === "cancel
 // whether to agree.
 export const withdrawnLast = (a: TaskRow, b: TaskRow) => Number(isWithdrawn(a)) - Number(isWithdrawn(b));
 
+// The Suggested tray's status filter. Every suggestion is exactly one of the
+// three states: withdrawn outranks blocked, since a retracted row's blockers
+// no longer gate anything the user is being asked to do. `blockers` is the
+// row's entry in the shell's blockedBy map (unfinished blockers only), so a
+// suggestion whose blockers have all finished reads as available.
+export type SuggestionState = "available" | "blocked" | "withdrawn";
+export type SuggestionFilter = "all" | SuggestionState;
+export const SUGGESTION_FILTERS: { value: SuggestionFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "available", label: "Available" },
+  { value: "blocked", label: "Blocked" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+export const suggestionState = (t: TaskRow, blockers: string[] | undefined): SuggestionState =>
+  isWithdrawn(t) ? "withdrawn" : blockers?.length ? "blocked" : "available";
+
 // A terminal task will never finish anything again: it is done, or it was
 // cancelled and won't be resumed. Mirrors `blocks()` in lib/autoStart.ts, which
 // is what actually decides whether a dependent may start.
