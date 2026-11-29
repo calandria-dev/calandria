@@ -425,6 +425,11 @@ tasks and automatic ordering.
   them from the tray in order or untick them to start now. The picker will not offer a
   suggestion you have not already linked, since that would be waiting on work nobody has agreed
   to do.
+- The Suggested tray filters by status (**All**, **Available**, **Blocked**, **Withdrawn**),
+  with a count on each button taken after the tag chips and the search. Each suggestion card
+  shows where it will run (the coding environment's mark, the model and the effort, or
+  "Default" for either left unset) and, when blocked, a "Blocked by …" line naming its
+  unfinished blockers.
 - Every group in the list, every board column, and the Suggested tray sort by most recently
   active first (created, edited, or worked on). There is no manual drag-to-reorder; dragging a
   card between board columns changes its status instead.

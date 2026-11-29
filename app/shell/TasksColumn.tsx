@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "../icons";
+import { Icon, EnvMark } from "../icons";
 import { Logo } from "../Logo";
-import { blockedNote, isAwaiting, isBaseRewritten, isPrRed, isUnreadRun, isWithdrawn, needsYou, relTime, splitAttachments, withdrawnLast } from "./format";
+import { blockedNote, isAwaiting, isBaseRewritten, isPrRed, isUnreadRun, isWithdrawn, modelLabel, needsYou, relTime, splitAttachments, suggestionState, withdrawnLast, SUGGESTION_FILTERS, type SuggestionFilter } from "./format";
 import { AgentEditedChip } from "./AgentEdits";
 import { isSnoozed, wasSnoozed, wakeLabel } from "./snooze";
 import { isQueuedStart } from "./queuedStart";
@@ -13,7 +13,7 @@ import { SnoozeButton } from "./SnoozeMenu";
 import { SLABEL, AWAIT_LABEL, CI_LABEL, SNOOZE_LABEL, RAN_LABEL, SEARCH_MIN, type ProjectRow, type TaskRow, type AgentsBundle, type TaskView, type TagRow } from "./types";
 import { TagChips, TagBadges, useTagFilter, inTags, selectOneTag } from "./TagChips";
 import { TagStrip } from "./TagStrip";
-import { agentLabel } from "./agents";
+import { agentLabel, capsFor } from "./agents";
 import { StatusDot, PriPill, SearchBar, AgentBadge } from "./shared";
 import { TaskCardSkeleton } from "./Layout";
 import { TaskBoard, type TaskMovePatch } from "./TaskBoard";
@@ -296,6 +296,31 @@ function usePicked(scope: string, order: string[]) {
  * reading gesture, not a preference. A remembered set would also re-open
  * rows whose text the user has already read, which defeats the clamp.
  */
+// Where a suggestion will run, read off its own row: the coding environment's
+// mark, the model and the effort. The mark shows even on a one-agent instance,
+// since a suggestion can be filed with an environment chosen by the agent
+// that filed it. A null model or effort is the environment default; effort is
+// left out for an environment with no separate effort control.
+function SuggestionFacts({ task, agents }: { task: TaskRow; agents: AgentsBundle }) {
+  const caps = capsFor(agents, task.agent);
+  const env = agentLabel(agents, task.agent);
+  const mark = Object.hasOwn(EnvMark, task.agent) ? EnvMark[task.agent] : undefined;
+  const model = task.model ? modelLabel(task.model, caps) : "Default model";
+  const efforts = caps?.reasoningOptions ?? [];
+  const effort = task.reasoning
+    ? `${efforts.find((o) => o.value === task.reasoning)?.label ?? task.reasoning} effort`
+    : efforts.length > 0 ? "Default effort" : "";
+  return (
+    <div className="sg-facts">
+      <span className={`agent-badge${mark ? ` ${task.agent}` : ""}`} role="img" aria-label={`Runs on ${env}`} title={`Runs on ${env}`}>
+        {mark ? mark() : Icon.bolt()}
+      </span>
+      <span className="sg-fact" title={task.model ?? undefined}>{model}</span>
+      {effort && <span className="sg-fact">{effort}</span>}
+    </div>
+  );
+}
+
 function useExpanded(scope: string) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   useEffect(() => { setExpanded(new Set()); }, [scope]);
@@ -374,6 +399,8 @@ export function TasksColumn({ project, agents, tasks, suggested, tags, selTaskId
   baseBranchTick?: number;
 }) {
   const [query, setQuery] = useState("");
+  const [sugFilter, setSugFilter] = useState<SuggestionFilter>("all");
+  useEffect(() => { setSugFilter("all"); }, [project.id]);
   // Minimize any group so a long run of tasks the user isn't working on
   // doesn't force scrolling past them.
   const { collapsed: groupCollapsed, toggle: toggleGroup } = useCollapsedGroups(project.id);
@@ -400,6 +427,14 @@ export function TasksColumn({ project, agents, tasks, suggested, tags, selTaskId
   // Withdrawn suggestions sink to the bottom of the tray: they're retractions
   // awaiting a decision, not proposals competing for attention.
   const shownSuggested = inTags(suggested, tagFilter).filter(match).sort(withdrawnLast);
+  // The tray's own status filter narrows only the tray's rows, after the tag
+  // chips and the search. Counts are taken over that same narrowed set, so a
+  // count always matches the rows its button would show.
+  const sugCounts = { all: shownSuggested.length, available: 0, blocked: 0, withdrawn: 0 };
+  for (const s of shownSuggested) sugCounts[suggestionState(s, blockedBy.get(s.id))]++;
+  const traySuggested = sugFilter === "all"
+    ? shownSuggested
+    : shownSuggested.filter((s) => suggestionState(s, blockedBy.get(s.id)) === sugFilter);
   // Snoozed is a category ABOVE the status groups, not one of them: a parked
   // task keeps its status the whole time (that's what it returns to), so it has
   // to be lifted out of `awake` before anything else partitions the list, or it
@@ -576,7 +611,22 @@ export function TasksColumn({ project, agents, tasks, suggested, tags, selTaskId
         {shownSuggested.length > 0 && (
           <div className="suggest">
             <div className="suggest-h">{Icon.spark()} Suggested by agents<span className="sp">{shownSuggested.length}</span></div>
-            {shownSuggested.map((s) => {
+            <div className="sg-filter" role="group" aria-label="Filter suggestions by status">
+              {SUGGESTION_FILTERS.map((f) => (
+                <button key={f.value} className={`sg-fbtn${sugFilter === f.value ? " on" : ""}`} aria-pressed={sugFilter === f.value}
+                  disabled={f.value !== "all" && sugCounts[f.value] === 0 && sugFilter !== f.value}
+                  onClick={() => setSugFilter(f.value)}>
+                  {f.label}<span className="sg-fcount">{sugCounts[f.value]}</span>
+                </button>
+              ))}
+            </div>
+            {traySuggested.length === 0 && (
+              <div className="sg-empty">
+                No {SUGGESTION_FILTERS.find((f) => f.value === sugFilter)?.label.toLowerCase()} suggestions.{" "}
+                <button className="sg-reset" onClick={() => setSugFilter("all")}>Show all</button>
+              </div>
+            )}
+            {traySuggested.map((s) => {
               // Retracted by the agent that filed it. The row stays here,
               // struck through, with the reason where the brief was, because
               // the retraction is a recommendation, not a deletion. Add or
@@ -588,7 +638,8 @@ export function TasksColumn({ project, agents, tasks, suggested, tags, selTaskId
               // turn, and `startSuggestion` accepts the task before it asks
               // for the turn, so an offered Start here would put the task on
               // the board and then be refused the run.
-              const blockNote = blockedNote(blockedBy.get(s.id));
+              const blockers = blockedBy.get(s.id);
+              const blockNote = blockedNote(blockers);
               // The brief is clamped to one line, so anything with text
               // behind that clamp gets a disclosure triangle. A withdrawn row
               // has two things to reveal: the retraction reason and the
@@ -602,6 +653,10 @@ export function TasksColumn({ project, agents, tasks, suggested, tags, selTaskId
                     {s.title}
                     <TagBadges tagIds={s.tag_ids} tagsById={tagsById} onSelect={selectTag} />
                   </div>
+                  <SuggestionFacts task={s} agents={agents} />
+                  {!gone && blockers?.length ? (
+                    <div className="sg-blocked">{Icon.lock()} Blocked by {blockers.join(", ")}</div>
+                  ) : null}
                   {gone ? (
                     <div className="sg-why gone" title={open ? undefined : s.withdrawn_reason || undefined}>
                       Withdrawn{s.withdrawn_reason ? `: ${s.withdrawn_reason}` : ""}
