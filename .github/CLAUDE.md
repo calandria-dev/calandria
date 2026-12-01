@@ -155,9 +155,16 @@ push is not a successful CI run.
   infer approval from silence, a task description, a background or scheduled event firing, or your
   own judgment that it looks safe. Once approved, finish the job in that session: merge, watch the
   tag pipeline to terminal state, confirm the artifact.
-- **An unattended or scheduled release run refuses the merge.** No one to ask means the answer is
-  no. Stop before the merge, report the version it would have cut and what was green, and leave
-  the PR open.
+- **The "Nightly PR and Release Housekeeping Pass" schedule is standing approval for the release
+  merge.** The user granted it on 2026-11-30. A run minted by that schedule merges the open
+  release-please PR once its other PRs and dependency bumps have landed, every check on the release
+  PR's exact head has concluded with no failure, and the changelog diff above shows no omission.
+  It then finishes the job the same way a confirmed merge does: watch the tag pipeline to terminal
+  state and confirm the image and desktop artifacts are attached. The approval belongs to that
+  schedule alone. Any other scheduled or unattended run follows the next rule.
+- **Any other unattended or scheduled release run refuses the merge.** No one to ask means the
+  answer is no. Stop before the merge, report the version it would have cut and what was green,
+  and leave the PR open.
 - **The merge needs a `Bash(gh pr merge:*)` permission rule to be possible at all.** If it's
   refused twice, stop routing around it (no raw REST call, no `git push` standing in for the
   merge) and hand the merge back to the user.
