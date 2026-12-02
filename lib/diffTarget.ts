@@ -11,8 +11,8 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import os from "node:os";
 import { getProject, getTask, listProjectsPlain, setTaskDiffTarget } from "./store";
+import { homeDir } from "./homeDir.mjs";
 import { DIFF_TARGET_ROOTS, PROJECTS_DIR, WORKTREES_DIR } from "./config";
 import { publishGlobal } from "./events";
 import { taskDiff, taskDiffStat, type TaskDiff } from "./git";
@@ -46,7 +46,7 @@ function canonical(dir: string): string {
  * spelled and its symlink-resolved form.
  */
 function allowedRoots(): string[] {
-  const raw = [os.homedir(), PROJECTS_DIR, WORKTREES_DIR, ...DIFF_TARGET_ROOTS];
+  const raw = [homeDir(), PROJECTS_DIR, WORKTREES_DIR, ...DIFF_TARGET_ROOTS];
   for (const p of listProjectsPlain()) if (p.repo_path) raw.push(path.dirname(path.resolve(p.repo_path)));
   const out = new Set<string>();
   for (const r of raw) {
