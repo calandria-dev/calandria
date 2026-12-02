@@ -113,6 +113,8 @@ export interface Task {
   started: number; // 1 once the initial prompt has been sent
   auto_start: number; // 1 = start automatically when the last unfinished blocker is marked done (lib/autoStart.ts)
   withdrawn_reason: string; // why an agent retracted this suggestion ("" = not withdrawn); only meaningful with status "cancelled" + suggested 1
+  diff_target_path: string; // repo the Changes pane diffs instead of worktree_path ("" = the worktree), see lib/diffTarget.ts
+  diff_target_base: string; // commit sha that external diff starts from; "" when diff_target_path is ""
   agent_edited_at: number; // ms epoch of the most recent unreviewed agent edit (task_agent_edits); 0 = nothing outstanding
   running: number; // 1 while a Claude turn is actively streaming
   awaiting_input: number; // 1 when it's your turn: Claude's turn ended mid-task, or it's parked on an AskUserQuestion

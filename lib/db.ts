@@ -169,6 +169,12 @@ export function init(db: Database.Database) {
       -- Cleared by whatever revives the row, so it can never outlive the state
       -- it describes (PATCH /api/tasks/[id]).
       withdrawn_reason TEXT NOT NULL DEFAULT '',
+      -- The repository the Changes pane diffs instead of the task's own
+      -- worktree, set by the set_diff_target agent tool for a session that
+      -- works in a different checkout. '' = the task's worktree. The base is
+      -- the commit sha that diff starts from, resolved when the target is set.
+      diff_target_path TEXT NOT NULL DEFAULT '',
+      diff_target_base TEXT NOT NULL DEFAULT '',
       -- ms epoch of the most recent agent edit the user hasn't reviewed yet;
       -- 0 = nothing outstanding. The badge on the task card is this column, so
       -- it rides on SELECT t.* with no extra query.
@@ -1265,6 +1271,10 @@ export function migrate(db: Database.Database, options: { seedProviders?: boolea
   // Why an agent withdrew a tray suggestion (lib/agentTools withdrawSuggestionForAgent).
   // Empty on every pre-existing row, which is correct: nothing was ever withdrawn before.
   if (!taskCols.includes("withdrawn_reason")) db.exec("ALTER TABLE tasks ADD COLUMN withdrawn_reason TEXT NOT NULL DEFAULT ''");
+  // The Changes pane's external diff target (set_diff_target). Empty means the
+  // task's own worktree, which is what every pre-existing row diffed.
+  if (!taskCols.includes("diff_target_path")) db.exec("ALTER TABLE tasks ADD COLUMN diff_target_path TEXT NOT NULL DEFAULT ''");
+  if (!taskCols.includes("diff_target_base")) db.exec("ALTER TABLE tasks ADD COLUMN diff_target_base TEXT NOT NULL DEFAULT ''");
   // Agent-edit chip (see the CREATE TABLE note + task_agent_edits). 0 is the
   // honest value for every pre-existing row: nothing was recorded before this
   // column existed, so there's nothing outstanding to flag.

@@ -170,6 +170,10 @@ export function buildProjectContext(project: Project, task: Task): string {
       `Next dev \`allowedDevOrigins: [process.env.CALANDRIA_PUBLIC_HOST]\` in next.config, ` +
       `CRA/webpack-dev-server is pre-cleared via env.`
   );
+  lines.push(
+    `\nIf your edits land in a git repository other than this task's worktree, call ` +
+      `\`set_diff_target(path)\` before editing there, so the user's Changes pane shows that repo's diff.`
+  );
 
   // The one tool whose trigger is something the USER says in passing rather
   // than something the agent set out to do, so it is stated as a watch order.

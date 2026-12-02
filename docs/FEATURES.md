@@ -319,6 +319,18 @@ board as an agent change with a one-click revert. **`update_tag(tag, {name?, des
 color?, base_branch?})`** edits a tag's own fields, separately from a task's `tags` list; there
 is no tool to delete a tag, since deleting is a manual, hard-delete action with no undo.
 
+**`set_diff_target(path, base?)`** is for a session whose work lands in a git repository other
+than its task worktree, such as a harness repo whose sessions edit a sibling checkout. It points
+the task's Changes pane, and the board card's +/- footer, at that repository: committed and
+uncommitted changes plus untracked files since `base`, which defaults to the repository's HEAD at
+the time of the call. A relative `path` resolves against the session's working directory, and any
+directory inside the repository works. `path` `""` or the task's own worktree switches back, as
+does the pane's **Show task worktree** button. The pane shows no Merge, PR or Sync actions for an
+external diff, since those act on the task's own branch. It applies only to the calling session's
+own task. The repository must sit under the home directory, `CALANDRIA_PROJECTS_DIR`,
+`CALANDRIA_WORKTREES_DIR`, the directory holding a project's repo, or a directory listed in
+`CALANDRIA_DIFF_TARGET_ROOTS`.
+
 **`report_base_rewrite(branch?)`** is the last step of a task that lands an integration branch.
 A task that rebases a branch and force-pushes it leaves every other task cut from that branch
 pinned to commits that no longer exist. This tool names the branch that was rewritten (defaulting
@@ -1101,7 +1113,7 @@ The endpoint serves these tools:
 
 An external client has no project or task of its own, so every `project` parameter is
 required and an omitted one is refused. `attachments` is not available. The tools that act
-on a running session (`ask_user`, `expose_service`, `create_pr`, `set_base_branch`,
+on a running session (`ask_user`, `expose_service`, `create_pr`, `set_base_branch`, `set_diff_target`,
 `report_base_rewrite`, `report_issue`, and the environment-setting tools) are not offered.
 
 Writes are attributed to "External MCP client". A suggestion lands in the target project's

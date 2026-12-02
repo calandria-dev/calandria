@@ -105,6 +105,7 @@ export interface TaskRow {
   depends_on: string[]; // task ids this task is blocked by until they're done
   tag_ids: string[]; // the tags this task carries, in tag order (see TagChips.tsx); [] = untagged
   auto_start: number; // 1 = start automatically when the last unfinished blocker is marked done
+  diff_target_path?: string; // repo the Changes pane diffs instead of the worktree ("" = the worktree), set by set_diff_target
   withdrawn_reason: string; // an agent retracted this suggestion and said why ("" = live); pairs with status "cancelled" + suggested 1
   agent_edited_at: number; // ms epoch of the most recent agent edit the user hasn't reviewed yet (0 = nothing outstanding), see AgentEdits.tsx
   base_rewritten_at: number; // ms epoch of an unaddressed base-branch rewrite reported by the task that rewrote it (0 = nothing outstanding), see format.ts isBaseRewritten
