@@ -8,6 +8,20 @@ detached from the upstream fork network, with the codebase renamed end to end.
 Upstream's copyright and license are retained in [NOTICE](NOTICE) and credited
 in README's "Name and lineage" section; this changelog only covers Calandria.
 
+## [0.31.0](https://github.com/calandria-dev/calandria/compare/v0.30.0...v0.31.0) (2026-12-02)
+
+
+### Features
+
+* **agents:** let a session point the Changes pane at another repo ([#698](https://github.com/calandria-dev/calandria/issues/698)) ([b8c3c17](https://github.com/calandria-dev/calandria/commit/b8c3c170b309cac04062c8b13357d173129d012c))
+* **coordinator:** add a cross-project coordinator chat ([#700](https://github.com/calandria-dev/calandria/issues/700)) ([be45388](https://github.com/calandria-dev/calandria/commit/be453883b47028e733dad33367bf4470f029f4bc))
+* **transcript:** fold a finished turn's tool calls behind a disclosure row ([#697](https://github.com/calandria-dev/calandria/issues/697)) ([240a528](https://github.com/calandria-dev/calandria/commit/240a5282a7f3de503882455ab9d396dc8505e213))
+
+
+### Dependencies
+
+* **deps:** refresh agent CLI pins ([#703](https://github.com/calandria-dev/calandria/issues/703)) ([3a06d0c](https://github.com/calandria-dev/calandria/commit/3a06d0c298d8a49760cff455def58e3a1aeec47a))
+
 ## [0.30.0](https://github.com/calandria-dev/calandria/compare/v0.29.1...v0.30.0) (2026-11-30)
 
 
