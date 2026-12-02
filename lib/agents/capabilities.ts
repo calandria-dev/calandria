@@ -52,7 +52,9 @@ export function isAgentId(id: string): boolean {
  * default agent, the same forgiving resolution as getDriver: a hand-edited
  * tasks.agent row should still resolve to something. */
 export function getCapabilities(id: string | null | undefined): AgentCapabilities {
-  const read = (id && CAPABILITIES[id]) || CAPABILITIES[DEFAULT_AGENT];
+  // Own keys only: an id such as "toString" would otherwise resolve to an
+  // inherited Object method and be called as a descriptor thunk.
+  const read = (id && isAgentId(id) && CAPABILITIES[id]) || CAPABILITIES[DEFAULT_AGENT];
   return read();
 }
 
