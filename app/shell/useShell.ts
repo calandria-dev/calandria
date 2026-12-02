@@ -117,6 +117,15 @@ export function useShell() {
   const coord = useCoordinator(selProj);
   const coordinatorProject = coord.coordinator?.project ?? null;
   const reloadCoordinator = coord.reload;
+  // The coordinator chat is one conversation, so its own task is the only
+  // valid selection while it is open. A landing decision made for the project
+  // that was on screen a moment earlier can still write that project's first
+  // task after the click, and the stale-selection sweep in useRecaps is
+  // switched off for this chat, so the correction is made here.
+  const coordinatorTaskId = coord.selected ? coord.coordinator?.task.id ?? null : null;
+  useEffect(() => {
+    if (coordinatorTaskId && selTask !== coordinatorTaskId) setSelTask(coordinatorTaskId);
+  }, [coordinatorTaskId, selTask]);
   const project = useMemo(
     () => projects.find((p) => p.id === selProj) ?? (coordinatorProject && coordinatorProject.id === selProj ? coordinatorProject : null),
     [projects, selProj, coordinatorProject]
