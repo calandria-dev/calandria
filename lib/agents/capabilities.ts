@@ -21,12 +21,14 @@ import { MOCK_CAPABILITIES } from "./mock/capabilities";
 
 export const DEFAULT_AGENT = "claude";
 
-// Read current backend settings and cached CLI catalogs on each lookup.
-const CAPABILITIES: Record<string, () => AgentCapabilities> = {
-  claude: () => claudeCapabilities(),
-  codex: () => codexCapabilities(),
-  gemini: () => geminiCapabilities(),
-};
+// Read current backend settings and cached CLI catalogs on each lookup. A Map
+// keyed by agent id: an id arrives from task rows and from model-supplied tool
+// arguments, and a Map has no inherited keys for one to land on.
+const CAPABILITIES = new Map<string, () => AgentCapabilities>([
+  ["claude", () => claudeCapabilities()],
+  ["codex", () => codexCapabilities()],
+  ["gemini", () => geminiCapabilities()],
+]);
 
 // The deterministic e2e agent, under the same env gate registry.ts uses. This
 // file backs listAgentIds()/isAgentId(), so a driver registered only in
@@ -34,28 +36,25 @@ const CAPABILITIES: Record<string, () => AgentCapabilities> = {
 // firstConnectedAgent() would skip it, and completeOnboarding() would find
 // nothing to adopt on a mock-only first run. Read at import time like the rest
 // of this module; the env is set before the server boots (e2e/env.ts).
-if (process.env.CALANDRIA_E2E_MOCK_AGENT === "1") CAPABILITIES.mock = () => MOCK_CAPABILITIES;
+if (process.env.CALANDRIA_E2E_MOCK_AGENT === "1") CAPABILITIES.set("mock", () => MOCK_CAPABILITIES);
 
 /** Every registered agent id, in registry order. The SDK-free half of
  * listDrivers(), for callers that only need to enumerate or validate ids
  * (connection state, connected-first resolution) rather than drive an agent. */
 export function listAgentIds(): string[] {
-  return Object.keys(CAPABILITIES);
+  return [...CAPABILITIES.keys()];
 }
 
 /** Whether `id` is a registered agent. The SDK-free getDriverStrict() null check. */
 export function isAgentId(id: string): boolean {
-  return Object.prototype.hasOwnProperty.call(CAPABILITIES, id);
+  return CAPABILITIES.has(id);
 }
 
 /** Capability descriptor by agent id. Unknown or null ids fall back to the
  * default agent, the same forgiving resolution as getDriver: a hand-edited
  * tasks.agent row should still resolve to something. */
 export function getCapabilities(id: string | null | undefined): AgentCapabilities {
-  // Own keys only: an id such as "toString" would otherwise resolve to an
-  // inherited Object method and be called as a descriptor thunk.
-  const own = id && Object.prototype.hasOwnProperty.call(CAPABILITIES, id) ? CAPABILITIES[id] : undefined;
-  const read = typeof own === "function" ? own : CAPABILITIES[DEFAULT_AGENT];
+  const read = (id ? CAPABILITIES.get(id) : undefined) ?? CAPABILITIES.get(DEFAULT_AGENT)!;
   return read();
 }
 
