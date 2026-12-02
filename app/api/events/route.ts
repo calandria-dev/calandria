@@ -3,6 +3,7 @@ import { awaitingCountExactFor, awaitingCountFor } from "@/lib/workCenter/compat
 import { turnIdleSince } from "@/lib/turnActivity";
 import { subscribeGlobal, type BusEvent, type GlobalTaskWireEvent, type GlobalWireEvent } from "@/lib/events";
 import { ensureNotifier } from "@/lib/notifications/dispatcher";
+import { ensureCoordinatorWatcher } from "@/lib/coordinatorDelivery";
 import { ensureWorkCenterBridge, workCenterTransport } from "@/lib/workCenter/bridge";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,8 @@ export async function GET(req: Request) {
   // The bus subscriber that mints notifications. Idempotent, so every tab's
   // stream calls it and only the first one subscribes.
   ensureNotifier();
+  // Reports a watched task's finished turn into the coordinator chat.
+  ensureCoordinatorWatcher();
   ensureWorkCenterBridge();
   const encoder = new TextEncoder();
   let cleanup = () => {};
@@ -155,6 +158,12 @@ export async function GET(req: Request) {
         // one fact about the whole instance.
         if (ev.type === "environment_changed") {
           send({ type: "environment_changed" });
+          return;
+        }
+        // The coordinator's name, picture or mode changed. One fact about the
+        // whole instance, relayed bare like the two above.
+        if (ev.type === "coordinator_changed") {
+          send({ type: "coordinator_changed" });
           return;
         }
         // A composed notification (lib/notifications/notify.ts). Bypasses the

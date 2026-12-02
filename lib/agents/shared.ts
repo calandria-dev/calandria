@@ -12,6 +12,8 @@ import { takeBaseCutNote } from "../baseDrift";
 import { getCapabilities } from "./capabilities";
 import { BACKGROUND_LINGER_MS, DELEGATE_COLLECTION, ISSUE_REPO } from "../config";
 import { ATTACHMENT_NUDGE, hasAttachmentMarkers } from "../uploadTypes";
+import { isCoordinatorProject } from "../coordinator";
+import { buildCoordinatorContext } from "../coordinatorPrompt";
 
 // A fresh agent session still needs a user turn to begin, but task metadata is
 // already supplied by buildProjectContext(). This prompt stays generic so the
@@ -47,6 +49,9 @@ export function landingSentence(project: Pick<Project, "landing_mode">, base: st
  * tool instructions.
  */
 export function buildProjectContext(project: Project, task: Task): string {
+  // The coordinator chat belongs to no project and has no worktree, so none of
+  // what follows applies to it. It gets its own context instead.
+  if (isCoordinatorProject(project)) return buildCoordinatorContext(task);
   const summaries = listSummaries(task.id);
   const ctx = project.context || [project.building, project.conventions].filter(Boolean).join("\n");
   const lines: string[] = [];

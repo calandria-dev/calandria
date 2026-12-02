@@ -29,6 +29,14 @@ const dbLocation = resolveDbLocation();
 /** App-data dir for the SQLite database (default `~/.calandria`). */
 export const DB_DIR = dbLocation.dir;
 
+/**
+ * The coordinator chat's working directory (lib/coordinator.ts): a plain
+ * folder beside the database that is never a git repository. lib/git.ts
+ * refuses to cut a worktree from it, so the coordinator's session runs in it
+ * directly.
+ */
+export const COORDINATOR_HOME = path.join(DB_DIR, "coordinator");
+
 /** The database itself: `calandria.db`, or a pre-rename `orchestrator.db` still in place. */
 export const DB_PATH = dbLocation.path;
 

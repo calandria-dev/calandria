@@ -1,5 +1,7 @@
 "use client";
 
+import { statusUpdateBody } from "@/lib/coordinatorShared";
+import { CoordinatorAvatar } from "./CoordinatorAvatar";
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { PlanUsageWindow, ToolData, ToolPeek, AskQuestion, AskAnswers, PermissionDecision, SuggestionCard, IssueReportCard } from "@/lib/types";
 import { Icon } from "../icons";
@@ -390,6 +392,19 @@ export interface SuggestionActions {
   onStart: (taskId: string) => void | Promise<void>;
   onAccept: (taskId: string) => void | Promise<void>;
   onDismiss: (taskId: string) => void | Promise<void>;
+  /**
+   * Set in the coordinator chat, where every card names a task in another
+   * project. Start launches it server-side and the chat stays open, so it is
+   * offered there too, and `onOpen` jumps to the task on request.
+   */
+  inPlace?: boolean;
+  onOpen?: (projectId: string, taskId: string) => void;
+}
+
+/** Who the assistant side of a transcript is, when it is a named persona instead of a coding agent. */
+export interface Persona {
+  name: string;
+  avatar: string | null;
 }
 
 // A suggestion filed by a `suggest_task` call, rendered on the call's own row.
@@ -471,6 +486,7 @@ function SuggestionView({ data, actions }: { data: ToolData; actions?: Suggestio
   // server's own `!fresh.started` screen.
   const openBlockers = card.blocked_by.filter(isBlocking);
   const blockNote = card.started === 1 ? undefined : blockedNote(openBlockers.map((b) => b.title));
+  const inPlace = !!actions?.inPlace;
   const what = card.started === 1
     ? "Session started"
     : card.suggested === 0
@@ -500,7 +516,7 @@ function SuggestionView({ data, actions }: { data: ToolData; actions?: Suggestio
       )}
       {actionable && actions && (
         <div className="sugcard-acts">
-          {elsewhere ? (
+          {elsewhere && !inPlace ? (
             <span className="sugcard-note">Open {card.project_name} to start it. Starting it here would leave this session.</span>
           ) : (
             <button className="btn btn-accent btn-sm" disabled={busy || !!blockNote} onClick={() => act(actions.onStart)} title={blockNote ?? "Cut a worktree and start the session now"}>
@@ -512,6 +528,13 @@ function SuggestionView({ data, actions }: { data: ToolData; actions?: Suggestio
           </button>
           <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => act(actions.onDismiss)} title="Dismiss, deletes the task">
             {Icon.x()} Dismiss
+          </button>
+        </div>
+      )}
+      {!actionable && inPlace && actions?.onOpen && (
+        <div className="sugcard-acts">
+          <button className="btn btn-sm" onClick={() => actions.onOpen!(card.project_id, card.id)} title={`Open this task in ${card.project_name}`}>
+            {Icon.external()} Open task
           </button>
         </div>
       )}
@@ -750,7 +773,7 @@ export function ToolGroupView({ group, open, onToggle, children }: { group: Tool
   );
 }
 
-export const MessageView = memo(function MessageView({ m, initial, hideWho, running, agent, agentLabel = "The agent", onAnswer, onDecidePermission, onCancelQueued, onClear, onReconnect, onRetry, onRepairWorktree, onCollaborate, links, suggestionActions, limitResume }: { m: Msg; initial: boolean; hideWho: boolean; running?: boolean; agent?: string | null; agentLabel?: string; onAnswer?: (askId: string, questions: AskQuestion[], answers: AskAnswers) => void; onDecidePermission?: (permId: string, decision: PermissionDecision, note: string, kind?: "settings" | "environment", priv?: { name?: string; value?: string }) => void; onCancelQueued?: (pendingId: string) => void; onClear?: () => void; onReconnect?: () => void; onRetry?: (msgId: string) => void; onRepairWorktree?: (msgId: string) => Promise<string | null>; onCollaborate?: (file: string) => void; links?: MarkdownLinks; suggestionActions?: SuggestionActions; limitResume?: LimitResume }) {
+export const MessageView = memo(function MessageView({ m, initial, hideWho, running, agent, agentLabel = "The agent", persona, onAnswer, onDecidePermission, onCancelQueued, onClear, onReconnect, onRetry, onRepairWorktree, onCollaborate, links, suggestionActions, limitResume }: { m: Msg; initial: boolean; hideWho: boolean; running?: boolean; agent?: string | null; agentLabel?: string; /** The coordinator chat's name and picture, shown in place of the agent mark. */ persona?: Persona; onAnswer?: (askId: string, questions: AskQuestion[], answers: AskAnswers) => void; onDecidePermission?: (permId: string, decision: PermissionDecision, note: string, kind?: "settings" | "environment", priv?: { name?: string; value?: string }) => void; onCancelQueued?: (pendingId: string) => void; onClear?: () => void; onReconnect?: () => void; onRetry?: (msgId: string) => void; onRepairWorktree?: (msgId: string) => Promise<string | null>; onCollaborate?: (file: string) => void; links?: MarkdownLinks; suggestionActions?: SuggestionActions; limitResume?: LimitResume }) {
   if (m.role === "queued") {
     // A follow-up the user typed mid-turn, waiting its turn. Reads like a user
     // bubble but dimmed, tagged "Queued", with an × to drop it before it runs.
@@ -945,7 +968,7 @@ export const MessageView = memo(function MessageView({ m, initial, hideWho, runn
     return (
       <div className={`msg assistant streaming${thinking ? " thinking" : ""}`}>
         {!hideWho && (
-          <div className="who"><Avatar who="cc" agent={agent} /> {thinking ? "Thinking" : "Agent"}</div>
+          <div className="who">{persona ? <CoordinatorAvatar name={persona.name} avatar={persona.avatar} size={18} /> : <Avatar who="cc" agent={agent} />} {thinking ? "Thinking" : persona?.name ?? "Agent"}</div>
         )}
         <div className="msg-body">
           {thinking ? <div className="stream-think">{m.content}</div> : <Markdown links={links}>{m.content}</Markdown>}
@@ -955,14 +978,30 @@ export const MessageView = memo(function MessageView({ m, initial, hideWho, runn
     );
   }
   const isUser = m.role === "user";
+  // A status update is a user-role message the server wrote into the
+  // coordinator chat when a followed task finished a turn. It is drawn as a
+  // notice so it can't be mistaken for something the user typed.
+  const statusBody = isUser ? statusUpdateBody(m.content) : null;
+  if (statusBody !== null) {
+    const [headline, ...rest] = statusBody.split("\n");
+    return (
+      <div className="msg costatus" data-message-id={m.id} tabIndex={-1}>
+        <div className="costatus-head">{Icon.bell()} Status update{m.ts != null && <span className="msg-time">{clockTime(m.ts)}</span>}</div>
+        <details className="costatus-body">
+          <summary>{headline}</summary>
+          <Markdown links={links}>{rest.join("\n")}</Markdown>
+        </details>
+      </div>
+    );
+  }
   // Only user messages carry attachment markers; assistant text passes through.
   const { text, attachments } = isUser ? splitAttachments(m.content) : { text: m.content, attachments: [] };
   return (
     <div className={`msg ${isUser ? "user" : "assistant"} ${initial ? "initial" : ""}`} data-message-id={m.id} tabIndex={-1}>
       {!hideWho && (
         <div className="who">
-          <Avatar who={isUser ? "user" : "cc"} agent={agent} />
-          {isUser ? "You" : "Agent"}
+          {!isUser && persona ? <CoordinatorAvatar name={persona.name} avatar={persona.avatar} size={18} /> : <Avatar who={isUser ? "user" : "cc"} agent={agent} />}
+          {isUser ? "You" : persona?.name ?? "Agent"}
           {initial && <span className="badge">initial prompt</span>}
           {m.ts != null && <span className="msg-time">{clockTime(m.ts)}</span>}
         </div>

@@ -6,6 +6,7 @@ import type { Project, Task } from "../../types";
 import { INTERNAL_BASE_URL, CALANDRIA_MCP_SCRIPT } from "../../config";
 import { gatewayMcpServersForGemini, type GatewayMcpGeminiServer } from "../../gatewayMcp";
 import { currentTurnCapability } from "../../advanced-env/capabilities";
+import { isCoordinatorProject } from "../../coordinator";
 
 /**
  * The bridge's server name. The CLI dispatches MCP calls through its own
@@ -51,6 +52,8 @@ export function bridgeConfig(project: Project, task: Task): GeminiMcpConfig {
         args: [CALANDRIA_MCP_SCRIPT],
         env: {
           CALANDRIA_TASK_ID: task.id,
+          // "1" makes the bridge offer the coordinator tool set (scripts/calandria-mcp.mjs).
+          CALANDRIA_COORDINATOR: isCoordinatorProject(project) ? "1" : "",
           CALANDRIA_PROJECT_ID: project.id,
           // Whether the bridge registers create_pr at all (scripts/calandria-mcp.mjs).
           // Both other drivers make the same call off the same column.

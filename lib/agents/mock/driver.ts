@@ -12,6 +12,9 @@
 //   e2e:sleep=<ms>                  hold the turn open (Stop / queue tests)
 //   e2e:fail=<message>              end the turn with an error event
 //   e2e:suggest=<title>             create a suggested task + emit "suggested"
+//   e2e:coord-start=<proj>|<title>  the coordinator chat's start_task: create a
+//                                   task in that project and start it (or file
+//                                   it with a Start card in confirm mode)
 //   e2e:suggest-into=<proj>|<title> …but file it into another project (by id or
 //                                   name), through the same strict resolution the
 //                                   real suggest_task tool uses
@@ -40,8 +43,10 @@ import type {
   AgentLoginSession,
   AgentVerifyResult,
   StreamEvent,
+  TurnHooks,
 } from "../types";
 import { createSuggestedTask, resolveTargetProject, startAskUser, updateTaskForAgent } from "@/lib/agentTools";
+import { startTaskForCoordinator } from "@/lib/coordinatorTools";
 import { takeAskOutcome } from "@/lib/asks";
 import { listPermissionRules, addPermissionRule } from "@/lib/store";
 import {
@@ -63,6 +68,7 @@ const MOCK_EMAIL = "e2e@example.com";
 // lib/suggestionCard.ts matches a substring precisely because every driver
 // prefixes it differently.
 const SUGGEST_TOOL = "mcp__calandria__suggest_task";
+const START_TOOL = "mcp__calandria__start_task";
 const MOCK_PLAN = "Mock";
 
 function loginSuccess(): AgentLoginSession {
@@ -159,7 +165,7 @@ export const mockDriver: AgentDriver = {
     return MOCK_COMMANDS;
   },
 
-  async *runTurn(task: Task, project: Project, userText: string, abort?: AbortController): AsyncGenerator<StreamEvent> {
+  async *runTurn(task: Task, project: Project, userText: string, abort?: AbortController, hooks?: TurnHooks): AsyncGenerator<StreamEvent> {
     const signal = abort?.signal;
     const cwd = task.worktree_path || project.repo_path;
     const sessionId = task.session_id || `mock-${task.id}-g${task.generation}`;
@@ -354,6 +360,19 @@ export const mockDriver: AgentDriver = {
       const { task: made, text } = createSuggestedTask(target.project, { title, description: "Suggested by the mock agent (e2e)." });
       yield { type: "tool_result", id, content: text, isError: !made };
       if (made) yield { type: "suggested", title, projectId: target.project.id, taskId: made.id };
+    }
+
+    // The coordinator chat's start_task, as a real tool call: the policy
+    // function decides, the injected hooks launch, and the card settles onto
+    // the row, the same three steps the Claude driver takes.
+    for (const m of instructionText.matchAll(/e2e:coord-start=([^|\n]+)\|([^\n]+)/g)) {
+      const [ref, title] = [m[1].trim(), m[2].trim()];
+      const id = `coord-${suggestSeq++}`;
+      yield { type: "tool", id, name: START_TOOL, title: "▶ Started a task", detail: `${title} → ${ref}` };
+      const r = startTaskForCoordinator(task, { project: ref, title, description: "Started by the mock coordinator (e2e)." });
+      if (r.launch) hooks?.onCoordinatorLaunch(r.launch);
+      yield { type: "tool_result", id, content: r.text, isError: !!r.isError };
+      if (r.suggested) yield { type: "suggested", ...r.suggested };
     }
 
     // A turn editing its own row: update_task's default target. Nothing is

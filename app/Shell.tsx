@@ -211,7 +211,15 @@ function MobileTerminalSheet({ cwd, port, visible, onClose }: { cwd: string; por
 /** @param instanceName CALANDRIA_INSTANCE_NAME, or "" on an unnamed instance. */
 export default function Shell({ instanceName = "" }: { instanceName?: string }) {
   const o = useShell();
-  const { project, task, selProj, selTask, layout } = o;
+  const { task, selProj, selTask, layout } = o;
+  // The coordinator chat is selected like a project, and it has no board,
+  // tray, services or terminal. `project` below is the project whose chrome
+  // the shell draws, so it is null while that chat is open, and
+  // `sessionProject` is what the session pane itself belongs to.
+  const sessionProject = o.project;
+  const coordinatorOpen = sessionProject?.kind === "coordinator";
+  const project = coordinatorOpen ? null : sessionProject;
+  const coordinator = o.coord.coordinator;
   // Tags by id, for the session header's badges (a task can carry several).
   // Looked up here because both SessionView mounts (list layout, board
   // slide-over) need it.
@@ -428,7 +436,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
   // "Project home" control desktop has) and sits between the task list and
   // the session in the Back stack (navHistory.ts).
   const mobilePane: "projects" | "tasks" | "project" | "session" =
-    !project ? "projects" : task ? "session" : o.projectHome ? "project" : "tasks";
+    coordinatorOpen && task ? "session" : !project ? "projects" : task ? "session" : o.projectHome ? "project" : "tasks";
 
   // Bottom tab bar (mobile only). Board reuses the drill-down above unchanged;
   // Services/Terminals are full-pane surfaces; Insights mirrors the existing
@@ -471,7 +479,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
     // re-mirrors off the new selection. The project-home pane pops the same
     // way, to the same root.
     if (t === "board" && mobileTab === "board" && o.view === "workspace") {
-      if (mobilePane === "session") { o.setSelTask(null); return; }
+      if (mobilePane === "session") { if (coordinatorOpen) o.showProjectList(); else o.setSelTask(null); return; }
       if (mobilePane === "project") { o.setProjectHome(false); return; }
     }
     setMobileTab(t);
@@ -536,6 +544,12 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
       onSelect={o.selectProject} onNew={() => o.setModal("project")} onOpenAppearance={() => o.setAppearanceOpen((t) => !t)}
       onReorder={o.reorderProjects} onRestore={(id) => o.setDeprecated(id, false)}
       settingsActive={o.view === "settings"} onOpenSettings={() => openSettings()}
+      coordinator={coordinator && {
+        name: coordinator.name, avatar: coordinator.avatar,
+        running: o.running.has(coordinator.task.id), unread: o.coord.unread,
+        selected: coordinatorOpen && o.view === "workspace",
+      }}
+      onSelectCoordinator={o.selectCoordinator}
     />
   );
 
@@ -563,13 +577,15 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
     <div className="col col-session">
       {project?.seeded === 1 && !isMobile && <WelcomeCoach />}
       <div className="session-body">
-        {task && project ? (
+        {task && sessionProject ? (
           <SessionView
             key={task.id}
             collapseTools={o.settings.collapseToolUse ?? true}
             mobile={isMobile}
-            onBack={isMobile ? o.goBack : undefined}
-            project={project} task={task} tagsById={tagsById} agents={o.agents} messages={o.messages} running={o.running.has(task.id)} blockedBy={o.blockedBy.get(task.id)}
+            onBack={isMobile ? (coordinatorOpen ? o.showProjectList : o.goBack) : undefined}
+            coordinator={coordinatorOpen ? coordinator : null}
+            onOpenTask={o.goToTask}
+            project={sessionProject} task={task} tagsById={tagsById} agents={o.agents} messages={o.messages} running={o.running.has(task.id)} blockedBy={o.blockedBy.get(task.id)}
             transcriptLoading={o.transcriptLoading}
             onSend={(text) => o.runTurn(task.id, text, false)}
             onStart={() => o.runTurn(task.id, "", true)}
@@ -587,7 +603,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
             onAnswer={(askId, questions, answers) => o.answerQuestion(task.id, askId, questions, answers)}
             onDecidePermission={(permId, decision, note, kind, priv) => o.decidePermission(task.id, permId, decision, note, kind, priv)}
             onCancelQueued={(pendingId) => o.cancelQueued(task.id, pendingId)}
-            onStartSuggestion={o.startSuggestion} onAcceptSuggestion={o.acceptSuggestion} onDismissSuggestion={o.dismissSuggestion}
+            onStartSuggestion={coordinatorOpen ? o.startSuggestionInPlace : o.startSuggestion} onAcceptSuggestion={o.acceptSuggestion} onDismissSuggestion={o.dismissSuggestion}
             railW={layout.railW}
             onRailWidth={(w) => o.setLayout((l) => ({ ...l, railW: w }))}
             onRailReset={() => o.setLayout((l) => ({ ...l, railW: DEFAULT_LAYOUT.railW }))}
@@ -823,6 +839,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
       setAppearance={o.setAppearance}
       appDefaults={o.appDefaults}
       setAppDefault={o.setAppDefault}
+      coordinator={o.coord}
       setAppDefaultMany={o.setAppDefaultMany}
       agents={o.agents}
       onAgentsRefresh={o.refreshAgents}
@@ -853,7 +870,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
                     (CALANDRIA_INSTANCE_NAME), so two tabs open on two servers
                     are told apart on sight. Unnamed instances keep "fleet". */}
                 <span className="cz" title={instanceName || undefined}>{instanceName || "fleet"}</span><span className="cs">/</span>
-                <span className="cn">{o.view === "insights" ? "insights" : project ? project.name : "–"}</span>
+                <span className="cn">{o.view === "insights" ? "insights" : sessionProject ? sessionProject.name : "–"}</span>
               </div>
             </>
           )}
@@ -984,7 +1001,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
 
             {o.view === "settings" ? settingsColumn : o.view === "insights" ? insightsColumn : boardMode ? boardWorkspace : (
               <>
-                {project ? (
+                {coordinatorOpen ? null : project ? (
                   taskCollapsed ? (
                     <ColRail label="Tasks" task onExpand={() => setCollapsed("task", false)} />
                   ) : (

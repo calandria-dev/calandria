@@ -18,6 +18,7 @@ import type { McpStdioServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import type { Project, Task } from "../../types";
 import { AGENT_TOOL_TIMEOUT_MS, CALANDRIA_MCP_SCRIPT, INTERNAL_BASE_URL, ISSUE_REPO } from "../../config";
 import { currentTurnCapability } from "../../advanced-env/capabilities";
+import { isCoordinatorProject } from "../../coordinator";
 
 /**
  * The `mcpServers.calandria` entry for one Claude turn, as a stdio server.
@@ -46,6 +47,8 @@ export function calandriaBridgeServer(project: Project, task: Task): McpStdioSer
     alwaysLoad: true,
     env: {
       CALANDRIA_TASK_ID: task.id,
+      // "1" makes the bridge offer the coordinator tool set (scripts/calandria-mcp.mjs).
+      CALANDRIA_COORDINATOR: isCoordinatorProject(project) ? "1" : "",
       CALANDRIA_PROJECT_ID: project.id,
       // Whether the bridge registers create_pr at all (scripts/calandria-mcp.mjs).
       // The in-process server gates on the same column.

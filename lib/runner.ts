@@ -1051,6 +1051,15 @@ async function run(task: Task, project: Project, userText: string, syncNote: str
         publish(id, { ...ev, file, msgId: m.id, generation: gen, ts: m.created_at });
       } else if (ev.type === "tool_result") {
         if (ev.cutOff) toolCutoffs++;
+        // A card-carrying call that was refused files nothing and reports no
+        // `suggested` event, so its id would stay queued and the next
+        // suggestion would settle onto this row. Only an error result drops
+        // it: a driver may report a successful call's result before its
+        // `suggested` event.
+        if (ev.isError) {
+          const stale = pendingSuggestCalls.indexOf(ev.id);
+          if (stale !== -1) pendingSuggestCalls.splice(stale, 1);
+        }
         const t = toolMsgs[ev.id];
         if (t) {
           // A suggest_task or report_issue row can have been given its card

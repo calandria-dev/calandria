@@ -75,6 +75,7 @@ import { proposeEnvironmentMutation, type ProposalContext, type ProposalInput, t
 import type { EnvScope } from "./advanced-env/types";
 import { formatAnswers } from "./agents/shared";
 import { resolveConnectedAgent } from "./agents/connections";
+import { coordinatorCanAccess, isCoordinatorProject } from "./coordinator";
 import { checkEnvironmentModel, resolveEnvironmentRef } from "./agents/environmentRef";
 import { checkReasoningForAgent } from "./agents/capabilities";
 import { checkProviderModel, resolveProviderRef } from "./providers/agentRef";
@@ -98,7 +99,11 @@ export interface AgentProjectInfo {
  * names and ids an agent could only guess, and a guess is a refusal.
  */
 export function listProjectsForAgent(currentId: string): AgentProjectInfo[] {
-  return listProjectsPlain().map((p) => ({ id: p.id, name: p.name, repo_path: p.repo_path, current: p.id === currentId }));
+  // The coordinator's own project is in no list, so it is fetched by id here:
+  // its session sees only the projects the user left switched on for it.
+  const all = listProjectsPlain();
+  const visible = isCoordinatorProject(getProject(currentId)) ? all.filter(coordinatorCanAccess) : all;
+  return visible.map((p) => ({ id: p.id, name: p.name, repo_path: p.repo_path, current: p.id === currentId }));
 }
 
 /** One row of `list_providers`: enough to name a `provider` reference, nothing secret. */
@@ -161,13 +166,16 @@ export function resolveTargetProject(
   nothingHappened = "Nothing was created."
 ): { project: Project } | { error: string } {
   const wanted = ref?.trim() ?? "";
-  const projects = listProjectsPlain();
+  // The coordinator works across projects and has no board of its own, so its
+  // calls must name a project, and only one the user left switched on for it.
+  const coordinator = isCoordinatorProject(current);
+  const projects = coordinator ? listProjectsPlain().filter(coordinatorCanAccess) : listProjectsPlain();
   const names = () => projects.map((p) => `"${p.name}"`).join(", ") || "(none)";
 
   if (!wanted) {
     // No calling project: the external MCP endpoint (lib/externalMcp.ts) has
     // no session to default to, so `project` is required there.
-    if (!current) {
+    if (!current || coordinator) {
       return { error: `\`project\` is required: pass a project id or exact name. Call list_projects for them. ${nothingHappened}` };
     }
     const fresh = getProject(current.id);

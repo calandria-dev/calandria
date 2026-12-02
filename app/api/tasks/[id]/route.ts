@@ -18,6 +18,7 @@ import { isCodexSandboxMode } from "@/lib/codexSandbox";
 import { getProvider } from "@/lib/providers/store";
 import { resolvedTaskProvider } from "@/lib/providers/resolve";
 import type { Task } from "@/lib/types";
+import { isCoordinatorTask } from "@/lib/coordinator";
 
 export const dynamic = "force-dynamic";
 
@@ -303,6 +304,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // The coordinator chat is cleared with /clear, never deleted.
+  if (isCoordinatorTask(getTask(id))) return NextResponse.json({ error: "The coordinator chat can't be deleted. Use /clear to start it fresh." }, { status: 400 });
   // Explicit human disposition for required reviews: only this exact value
   // waives them. Anything else leaves the delete refused while one is open.
   const reviewDisposition = new URL(req.url).searchParams.get("review_disposition") === "waive_and_delete" ? "waive_and_delete" as const : undefined;

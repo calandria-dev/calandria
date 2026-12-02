@@ -29,6 +29,9 @@
  *   CALANDRIA_BASE_URL    the app's loopback origin (e.g. http://127.0.0.1:3000)
  *   SERVICE_TOKEN         the per-instance secret the internal endpoints require
  *   CALANDRIA_MCP_ASK_USER  "0" to withhold ask_user from an agent that has its own
+ *   CALANDRIA_COORDINATOR  "1" when this session is the coordinator chat: registers start_task /
+ *                         message_task / watch_task / read_task and withholds every tool outside
+ *                         COORDINATOR_TOOL_NAMES
  *
  * Tool names, descriptions and param docs come from lib/agentToolDefs.mjs so
  * this bridge and the in-process server can't drift. Plain .mjs: this file
@@ -37,7 +40,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { SUGGEST_TASK, EXPOSE_SERVICE, ASK_USER, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING } from "../lib/agentToolDefs.mjs";
+import { SUGGEST_TASK, EXPOSE_SERVICE, ASK_USER, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING, START_TASK, MESSAGE_TASK, WATCH_TASK, READ_TASK, COORDINATOR_TOOL_NAMES } from "../lib/agentToolDefs.mjs";
 import { guardToolHandler, watchToolCancellation, DEFAULT_AGENT_TOOL_TIMEOUT_MS } from "../lib/agentToolGuard.mjs";
 
 const TASK_ID = process.env.CALANDRIA_TASK_ID || "";
@@ -59,6 +62,9 @@ const ASK_USER_ENABLED = !["0", "off", "false", "no"].includes(String(process.en
 // the tool off, or a bridge started outside a turn, which has no business
 // offering to file on the user's GitHub account either.
 const ISSUE_REPO = (process.env.CALANDRIA_ISSUE_REPO || "").trim();
+// Whether this session is the coordinator chat. It is offered only the tools in
+// COORDINATOR_TOOL_NAMES, and the four coordinator verbs exist only here.
+const COORDINATOR = process.env.CALANDRIA_COORDINATOR === "1";
 // The task+turn capability lib/runner.ts mints and the three mcp.ts env-block
 // builders (claude/codex/gemini) inject, carried as a header instead of a
 // tool argument so a model can never see or forge it
@@ -163,7 +169,9 @@ const registerToolUnguarded = server.registerTool.bind(server);
 // bridge closes the gap the Claude driver's stream pump closes in-process
 // (issue #364).
 server.registerTool = (name, config, handler) =>
-  registerToolUnguarded(
+  COORDINATOR && !COORDINATOR_TOOL_NAMES.includes(name)
+    ? undefined
+    : registerToolUnguarded(
     name,
     config,
     watchToolCancellation(name, guardToolHandler(name, handler, { timeoutMs: NO_GUARD_DEADLINE.has(name) ? 0 : TOOL_TIMEOUT_MS }), {
@@ -369,6 +377,69 @@ server.registerTool(
     return { content: [{ type: "text", text: data.text }] };
   }
 );
+
+if (COORDINATOR) {
+  server.registerTool(
+    START_TASK.name,
+    {
+      description: START_TASK.description,
+      inputSchema: {
+        task: z.string().optional().describe(START_TASK.params.task),
+        project: z.string().optional().describe(START_TASK.params.project),
+        title: z.string().optional().describe(START_TASK.params.title),
+        description: z.string().optional().describe(START_TASK.params.description),
+        priority: z.enum(["hi", "med", "lo"]).optional().describe(START_TASK.params.priority),
+        environment: z.string().optional().describe(START_TASK.params.environment),
+        provider: z.string().optional().describe(START_TASK.params.provider),
+        model: z.string().optional().describe(START_TASK.params.model),
+        reasoning: z.enum(["off", "think", "think_hard", "ultrathink"]).nullable().optional().describe(START_TASK.params.reasoning),
+      },
+    },
+    async (args) => {
+      const data = await callInternal("start-task", args);
+      return { content: [{ type: "text", text: data.text }] };
+    }
+  );
+
+  server.registerTool(
+    MESSAGE_TASK.name,
+    {
+      description: MESSAGE_TASK.description,
+      inputSchema: {
+        task: z.string().describe(MESSAGE_TASK.params.task),
+        message: z.string().describe(MESSAGE_TASK.params.message),
+      },
+    },
+    async (args) => {
+      const data = await callInternal("message-task", args);
+      return { content: [{ type: "text", text: data.text }] };
+    }
+  );
+
+  server.registerTool(
+    WATCH_TASK.name,
+    { description: WATCH_TASK.description, inputSchema: { task: z.string().describe(WATCH_TASK.params.task) } },
+    async (args) => {
+      const data = await callInternal("watch-task", args);
+      return { content: [{ type: "text", text: data.text }] };
+    }
+  );
+
+  server.registerTool(
+    READ_TASK.name,
+    {
+      description: READ_TASK.description,
+      inputSchema: {
+        task: z.string().describe(READ_TASK.params.task),
+        messages: z.number().int().optional().describe(READ_TASK.params.messages),
+      },
+    },
+    async (args) => {
+      const data = await callInternal("read-task", args);
+      return { content: [{ type: "text", text: data.text }] };
+    }
+  );
+}
 
 server.registerTool(
   SUBMIT_REVIEW.name,

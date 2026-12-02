@@ -51,7 +51,9 @@ import {
 } from "../../agentTools";
 import { setDiffTargetForAgent } from "../../diffTarget";
 import { submitReviewForAgent, getReviewForAgent, withdrawReviewForAgent } from "../../reviews/tool";
-import { SUGGEST_TASK, EXPOSE_SERVICE, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING } from "../../agentToolDefs.mjs";
+import { SUGGEST_TASK, EXPOSE_SERVICE, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING, START_TASK, MESSAGE_TASK, WATCH_TASK, READ_TASK, COORDINATOR_TOOL_NAMES } from "../../agentToolDefs.mjs";
+import { coordinatorProjects, isCoordinatorProject } from "../../coordinator";
+import { startTaskForCoordinator, messageTaskForCoordinator, watchTaskForCoordinator, readTaskForCoordinator, type CoordinatorToolResult } from "../../coordinatorTools";
 import type { ProposalInput } from "../../advanced-env/proposals";
 import type { EnvScope } from "../../advanced-env/types";
 import { createPrForAgent } from "../../prTools";
@@ -304,6 +306,18 @@ function claudeDebugFile(task: Task): string | undefined {
 // only name in the set here.
 const NO_GUARD_DEADLINE = new Set([CHANGE_ENVIRONMENT_SETTING.name]);
 
+/**
+ * The tools one session is offered. An ordinary task gets the whole array. The
+ * coordinator chat gets only COORDINATOR_TOOL_NAMES, since the rest act on a
+ * worktree it does not have.
+ */
+function forSession<T extends { name: string }>(coordinator: boolean, tools: T[]): T[] {
+  return coordinator ? tools.filter((t) => COORDINATOR_TOOL_NAMES.includes(t.name)) : tools;
+}
+
+/** Tools the coordinator chat is never offered and never allowed: it reads repos and changes nothing in them. */
+export const COORDINATOR_DISALLOWED_TOOLS = ["Bash", "Edit", "MultiEdit", "Write", "NotebookEdit"];
+
 function guardTools<T extends { name: string; handler: (args: never, extra: never) => Promise<unknown> }>(taskId: string, tools: T[]): T[] {
   return tools.map(
     (t) =>
@@ -347,10 +361,19 @@ function calandriaServer(
   // filed into any project and dependencies never cross one, so the same
   // title in two projects is two unrelated tasks, not an ambiguous ref.
   const createdByTitle = new Map<string, string>();
+  const coordinator = isCoordinatorProject(project);
+  // Carries out what a coordinator tool decided: launch, deliver, or put a
+  // Start card in the chat (confirm mode).
+  const coordinatorResult = (r: CoordinatorToolResult) => {
+    if (r.launch) hooks?.onCoordinatorLaunch(r.launch);
+    if (r.deliver) hooks?.onCoordinatorMessage(r.deliver.taskId, r.deliver.text);
+    if (r.suggested) onSuggest(r.suggested);
+    return { content: [{ type: "text" as const, text: r.text }], ...(r.isError ? { isError: true } : {}) };
+  };
   return createSdkMcpServer({
     name: "calandria",
     version: "1.0.0",
-    tools: guardTools(task.id, [
+    tools: guardTools(task.id, forSession(coordinator, [
       tool(
         EXPOSE_SERVICE.name,
         EXPOSE_SERVICE.description,
@@ -794,7 +817,49 @@ function calandriaServer(
           }
         }
       ),
-    ]),
+      // The coordinator chat's own verbs. The policy functions return what
+      // should launch and the hooks carry it out, since this file must not
+      // import a launcher (TurnHooks in lib/agents/types.ts).
+      ...(coordinator
+        ? [
+            tool(
+              START_TASK.name,
+              START_TASK.description,
+              {
+                task: z.string().optional().describe(START_TASK.params.task),
+                project: z.string().optional().describe(START_TASK.params.project),
+                title: z.string().optional().describe(START_TASK.params.title),
+                description: z.string().optional().describe(START_TASK.params.description),
+                priority: z.enum(["hi", "med", "lo"]).optional().describe(START_TASK.params.priority),
+                environment: z.string().optional().describe(START_TASK.params.environment),
+                provider: z.string().optional().describe(START_TASK.params.provider),
+                model: z.string().optional().describe(START_TASK.params.model),
+                reasoning: z.enum(["off", "think", "think_hard", "ultrathink"]).nullable().optional().describe(START_TASK.params.reasoning),
+              },
+              async (args: { task?: string; project?: string; title?: string; description?: string; priority?: "hi" | "med" | "lo"; environment?: string; provider?: string; model?: string; reasoning?: "off" | "think" | "think_hard" | "ultrathink" | null }) =>
+                coordinatorResult(startTaskForCoordinator(task, args))
+            ),
+            tool(
+              MESSAGE_TASK.name,
+              MESSAGE_TASK.description,
+              { task: z.string().describe(MESSAGE_TASK.params.task), message: z.string().describe(MESSAGE_TASK.params.message) },
+              async (args: { task: string; message: string }) => coordinatorResult(messageTaskForCoordinator(task, args.task, args.message))
+            ),
+            tool(
+              WATCH_TASK.name,
+              WATCH_TASK.description,
+              { task: z.string().describe(WATCH_TASK.params.task) },
+              async (args: { task: string }) => coordinatorResult(watchTaskForCoordinator(task, args.task))
+            ),
+            tool(
+              READ_TASK.name,
+              READ_TASK.description,
+              { task: z.string().describe(READ_TASK.params.task), messages: z.number().int().optional().describe(READ_TASK.params.messages) },
+              async (args: { task: string; messages?: number }) => coordinatorResult(readTaskForCoordinator(task, args.task, args.messages))
+            ),
+          ]
+        : []),
+    ])),
   });
 }
 
@@ -988,8 +1053,18 @@ async function* runTurn(
   // the SDK's own shapes: the mode (bypassPermissions never consults the
   // callback at all), the pieces of the card only the CLI can supply, and the
   // PermissionResult it wants back.
+  const coordinatorSession = isCoordinatorProject(project);
   const canUseTool: CanUseTool = async (toolName, input, opts) => {
     const allow = (): PermissionResult => ({ behavior: "allow" as const, updatedInput: input });
+    // The coordinator chat changes nothing on disk and runs its own Calandria
+    // tools without a card: starting work is what the user asked it to do, and
+    // confirm mode is enforced inside start_task itself.
+    if (coordinatorSession) {
+      if (COORDINATOR_DISALLOWED_TOOLS.includes(toolName)) {
+        return { behavior: "deny" as const, message: "The coordinator chat is read-only. Use start_task to have a task make this change." };
+      }
+      if (toolName.startsWith("mcp__calandria__")) return allow();
+    }
     if (permissionMode === "bypassPermissions") return allow();
     // Namespaced, not the bare toolUseID: the runner keys its transcript rows
     // by tool_use id, and the model's own tool_use block for this call
@@ -1259,6 +1334,14 @@ async function* runTurn(
       settingSources: SETTING_SOURCES,
       // Permission mode (default bypassPermissions; "plan" proposes without editing).
       permissionMode,
+      // The coordinator chat reads the repos the user left switched on for it
+      // and is offered no tool that writes or shells out.
+      ...(coordinatorSession
+        ? {
+            additionalDirectories: coordinatorProjects().map((p) => p.repo_path).filter((d) => d.trim()),
+            disallowedTools: COORDINATOR_DISALLOWED_TOOLS,
+          }
+        : {}),
       // Stream the reply as it is written, so the transcript types instead of
       // sitting blank for the length of a message. The extra messages are
       // handled in one branch above and nowhere else: nothing downstream sees

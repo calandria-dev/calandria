@@ -43,6 +43,7 @@ import { deleteTaskGatewayKey } from "@/lib/gatewayKeys";
 import type { Task } from "@/lib/types";
 import { reviewBlockerSync } from "@/lib/reviews/guard";
 import { taskReviewBlocker } from "@/lib/reviews/gate";
+import { deliverToTask, launchForCoordinator } from "@/lib/coordinatorDelivery";
 
 // Is this dependency still blocking? Mirrors the client's blockerTitles():
 // done AND cancelled are terminal: a cancelled blocker will never finish, so
@@ -125,6 +126,19 @@ export const AUTO_START_HOOKS: TurnHooks = {
   onPrOpened: (taskId) => {
     schedulePrRefresh(taskId, { force: true });
     startPrPolling();
+  },
+  // The coordinator's start_task and message_task (lib/coordinatorTools.ts).
+  // lib/coordinatorDelivery.ts reaches back here and into the runner through
+  // await import(), so this static edge keeps both modules sync-compiled.
+  onCoordinatorLaunch: (taskId) => {
+    launchForCoordinator(taskId).catch((err) => {
+      console.error(`[coordinator] could not start task ${taskId}:`, err);
+    });
+  },
+  onCoordinatorMessage: (taskId, text) => {
+    deliverToTask(taskId, text).catch((err) => {
+      console.error(`[coordinator] could not message task ${taskId}:`, err);
+    });
   },
 };
 

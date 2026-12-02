@@ -92,6 +92,12 @@ export function useGlobalEvents({ selProjRef, setTaskRunning, setTasks, setProje
       window.dispatchEvent(new CustomEvent("calandria:advanced-env-changed"));
       return;
     }
+    // The coordinator was renamed, given a picture, or had its mode changed in
+    // another tab. useCoordinator owns that fetch.
+    if (ev.type === "coordinator_changed") {
+      window.dispatchEvent(new CustomEvent("calandria:coordinator"));
+      return;
+    }
     // A project's tags changed (create, rename, recolor, delete, or
     // membership moved by a task write or the bulk tag route), here, in
     // another tab, or by an agent. Tags ride the project GET with their
@@ -113,6 +119,8 @@ export function useGlobalEvents({ selProjRef, setTaskRunning, setTasks, setProje
       return;
     }
     if (ev.type !== "task") return;
+    // useCoordinator marks its chat unread from this when a turn ends off screen.
+    window.dispatchEvent(new CustomEvent("calandria:task-event", { detail: { taskId: ev.taskId, event: ev.event } }));
     setTaskRunning(ev.taskId, ev.running);
     setTasks((prev) => prev.map((t) => {
       if (t.id !== ev.taskId) return t;

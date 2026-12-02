@@ -144,6 +144,12 @@ already queued. The transcript records that it was sent.
   ends before the agent starts. Unattended and scheduled runs always decline.
 - **Web-based and self-hostable:** run Calandria on your own machine or
   server and reach the same workspace from desktop or mobile.
+- **Coordinator:** one chat at the top of the sidebar that works across all
+  your projects. Tell it what you want and it picks the project, starts tasks
+  there, and posts a status update in the chat when a task it follows finishes
+  a turn. It reads your repositories but cannot edit them, and each project has
+  an **Available to the coordinator** switch.
+  ([Coordinator](docs/FEATURES.md#coordinator))
 - **Work Center:** a titlebar pill shows how many tasks are working and how many need you. It opens a list
   of everything that needs a decision, is working, or is waiting, across every project, with Allow once, Deny,
   Acknowledge and Snooze inline. On a phone it is the Work tab.

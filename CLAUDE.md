@@ -348,6 +348,11 @@ their report. `CALANDRIA_ISSUE_REPO` picks the repo and `off` removes the tool f
   cooldown, outside the repo lock. New worktrees cut from the fetched remote tip are pinned to a
   SHA when local base is behind it. The user's local base branch only ever moves forward, never
   forced, only on an explicit click or a pre-merge tidy-up.
+- `lib/coordinator.ts`, `coordinatorTools.ts`, `coordinatorDelivery.ts`, `coordinatorPrompt.ts`: the
+  cross-project chat, an ordinary task in a hidden `projects.kind = 'coordinator'` project (detail in
+  `docs/ARCHITECTURE.md`). Any query that enumerates tasks or projects across the instance must filter
+  `kind = 'project'` (`tests/coordinatorHidden.test.ts`). Its launch effects go through `TurnHooks` and
+  `coordinatorDelivery.ts`, never an import from a driver.
 - `lib/taskMove.ts`: re-parents tasks, shared by the single (`POST /api/tasks/[id]/move`, 409 on
   refusal) and bulk (`POST /api/tasks/move`, per-task refusal report) routes. Owns the eligibility
   screen (`hasTurn`), the sorted `withTaskLocks` acquisition that makes it atomic with the write,
@@ -495,6 +500,7 @@ image the way `examples/overlay/` shows, not merged in here.
 |-|-|
 | DB (projects, tasks, transcripts, summaries) | `calandria.db` in `CALANDRIA_DB_DIR` (default `~/.calandria`; a pre-rename `~/.zen-orchestrator/orchestrator.db` is kept in place, never moved: see `lib/storage.mjs`) |
 | Per-task git worktrees | `CALANDRIA_WORKTREES_DIR` (default `~/.calandria/worktrees`; a populated legacy `~/.agent-orchestrator/worktrees` is kept, since git pins absolute paths), always **outside** every repo |
+| Coordinator folder and picture | `coordinator/` and `coordinator-avatar/` in `CALANDRIA_DB_DIR` |
 | Cloned project repos | `CALANDRIA_PROJECTS_DIR` (default `~/projects`) |
 
 ## Codebase graph

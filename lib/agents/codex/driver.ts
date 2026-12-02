@@ -60,6 +60,7 @@ import { hookTrustEdit, hookUntrustEdit, hookEnabledEdit, allHooks, type CodexCo
 import { codexRunPolicy, neverAskPolicy, resolveCodexMode, type CodexRunPolicy } from "./policy";
 import { runAppServerTurn } from "./appServerTurn";
 import type { ConfigObject } from "./appServerClient";
+import { isCoordinatorProject } from "../../coordinator";
 
 // Register Calandria's stdio MCP bridge as a Codex mcp_server for this
 // turn. The bridge is a thin proxy: the CLI spawns `node scripts/calandria-mcp.mjs`
@@ -109,6 +110,8 @@ export function calandriaMcpConfig(
         tool_timeout_sec: 86_400,
         env: {
           CALANDRIA_TASK_ID: task.id,
+          // "1" makes the bridge offer the coordinator tool set (scripts/calandria-mcp.mjs).
+          CALANDRIA_COORDINATOR: isCoordinatorProject(project) ? "1" : "",
           CALANDRIA_PROJECT_ID: project.id,
           // Whether the bridge registers create_pr at all (scripts/calandria-mcp.mjs).
           // The Claude driver makes the same call in-process off the same column.

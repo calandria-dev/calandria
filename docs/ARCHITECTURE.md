@@ -149,7 +149,8 @@ appended to the system prompt.
 Tools mounted in-process: `suggest_task`, `list_tasks`, `list_tags`, `get_task`,
 `update_task`, `move_task`, `withdraw_suggestion`, `submit_review`, `get_review`, `withdraw_review`, `set_base_branch`, `set_diff_target`, `report_base_rewrite`,
 `create_pr` (conditional), `update_tag`, `list_projects`, `expose_service`, `create_runbook`,
-`list_runbooks`, `update_runbook`.
+`list_runbooks`, `update_runbook`. A coordinator session also mounts `start_task`, `message_task`,
+`watch_task` and `read_task` and is offered only the tools in `COORDINATOR_TOOL_NAMES`.
 
 ### Codex (`lib/agents/codex/driver.ts`)
 
@@ -305,7 +306,8 @@ own `canUseTool` denials never emit this message, so the two paths cannot double
 The tool roster is the same across drivers: `suggest_task`, `list_tasks`, `get_task`,
 `update_task`, `move_task`, `withdraw_suggestion`, `submit_review`, `get_review`, `withdraw_review`, `set_base_branch`, `set_diff_target`, `report_base_rewrite`,
 `create_pr`, `list_tags`, `update_tag`, `list_projects`, `expose_service`, `create_runbook`,
-`list_runbooks`, `update_runbook`, `ask_user`.
+`list_runbooks`, `update_runbook`, `ask_user`. The coordinator session alone also gets `start_task`,
+`message_task`, `watch_task` and `read_task` ([The coordinator](#the-coordinator)).
 
 - Claude mounts every tool but `ask_user` in-process (`createSdkMcpServer`) and gets asks
   through its own `AskUserQuestion` hook.
@@ -314,8 +316,8 @@ The tool roster is the same across drivers: `suggest_task`, `list_tasks`, `get_t
   `SERVICE_TOKEN` from env and POSTs each call to `app/api/internal/agent-tools/*`
   (`ask-user`, `ask-user/wait`, `create-pr`, `create-runbook`, `expose-service`, `get-task`,
   `list-projects`, `list-runbooks`, `list-tags`, `list-tasks`, `move-task`,
-  `set-base-branch`, `suggest-task`, `update-runbook`, `update-tag`, `update-task`,
-  `withdraw-suggestion`), gated by `SERVICE_TOKEN` in `middleware.ts`.
+  `set-base-branch`, `start-task`, `message-task`, `watch-task`, `read-task`, `suggest-task`,
+  `update-runbook`, `update-tag`, `update-task`, `withdraw-suggestion`), gated by `SERVICE_TOKEN` in `middleware.ts`.
 - A third transport serves callers outside Calandria: `app/api/mcp/route.ts` runs MCP Streamable
   HTTP, stateless with JSON responses, and builds a fresh `McpServer` per request through
   `lib/externalMcp.ts`. That module calls the same policy functions directly and answers through
@@ -356,6 +358,33 @@ non-terminal → terminal transition, not only into `done`, from both the tool a
 user-facing PATCH, so cancelling the last blocker in the UI can start an `auto_start`
 dependent.
 
+## The coordinator
+
+The coordinator is a cross-project chat (user-facing description: [Features](FEATURES.md#coordinator)). It is an ordinary task, so the runner, transcript, SSE stream, `/clear` and usage accounting apply unchanged.
+
+**Model.** One hidden system project (`projects.kind = 'coordinator'`, schema version 13) holds one task. Its `repo_path` is `COORDINATOR_HOME` (`<CALANDRIA_DB_DIR>/coordinator`), a plain folder. `ensureWorktree` returns null for that path, so the session runs in the folder itself and no branch or worktree exists. `projects.coordinator_access` (default 1) is the per-project switch; `coordinatorCanAccess()` also requires `kind = 'project'` and not deprecated. Name and mode live in the `coordinator_name` and `coordinator_mode` settings (`direct` or `confirm`), the picture file name in `coordinator_avatar`, and the one-shot watch list in the `coordinator_watches` table.
+
+**Hiding.** `listProjects`, `listProjectsPlain`, `listProjectsForWorkCenter` and the needs-you, work-center, palette and instance-usage queries in `lib/store.ts` filter `kind = 'project'`, so the chat is on no board, in no "Needs you" count, and raises no notification. `getProject()` still resolves it for the turn path. Any new query that enumerates tasks or projects across the instance needs the same filter; `tests/coordinatorHidden.test.ts` pins it. The sidebar row comes from `GET /api/coordinator`, and an unread dot comes from the global turn-end event.
+
+**Guards.** `PATCH` and `DELETE /api/projects/[id]` refuse the system project, `DELETE /api/tasks/[id]` refuses its task (use `/clear`), `POST /api/tasks` refuses its project, and `lib/taskMove.ts` refuses it as a source or a destination.
+
+**Tools and hooks.** `lib/coordinatorTools.ts` holds the policy for `start_task`, `message_task`, `watch_task` and `read_task` and performs no launch. It returns intent: `launch` (a task id to start), `deliver` (a task id and message) and `suggested` (the task a transcript card settles onto). The caller carries the intent out:
+
+| Transport | How the intent runs |
+|-|-|
+| Claude driver | `TurnHooks.onCoordinatorLaunch` and `onCoordinatorMessage`, wired in `AUTO_START_HOOKS` (`lib/autoStart.ts`), call `launchForCoordinator` and `deliverToTask`. |
+| stdio bridge | `app/api/internal/agent-tools/{start-task,message-task,watch-task,read-task}` call `lib/coordinatorDelivery.ts` directly. The bridge serves the coordinator tool set when `CALANDRIA_COORDINATOR=1` is in its env. |
+
+In `direct` mode a created task is accepted in the same synchronous block and returned for launch. In `confirm` mode it stays a suggestion, and `POST /api/coordinator/start/[id]` (the card's Start) accepts it and launches it server-side. `COORDINATOR_TOOL_NAMES` in `lib/agentToolDefs.mjs` is the full list the session is offered, and both transports filter on it. `start_task` rows carry the same transcript card `suggest_task` rows do, since `lib/suggestionCard.ts` matches both names. The system prompt is `buildCoordinatorContext()` (`lib/coordinatorPrompt.ts`), which `buildProjectContext()` returns for the coordinator project in place of the project context.
+
+**Read-only enforcement.** The Claude driver sets `additionalDirectories` to the accessible projects' repos, passes `COORDINATOR_DISALLOWED_TOOLS` as `disallowedTools`, and denies the same tools in `canUseTool` while waving through its own `mcp__calandria__*` tools. The coordinator task is created with `sandbox_mode: read-only`, which Codex honors. The Antigravity driver has no equivalent.
+
+**Watcher.** `armWatch()` records a watch for each task the coordinator starts, messages or is asked to watch. `ensureCoordinatorWatcher()` (`lib/coordinatorDelivery.ts`) subscribes to the global bus as an internal subscriber, so it doesn't count toward `watcherCount()`. It starts from `GET /api/events` and from the scheduler boot ping. On a watched task's `turn_end`, when no turn is running and nothing is queued, it consumes the watch and collects a report. Reports are batched for 1.5 seconds into one user-role message whose first line is `[Calandria status update]` (`STATUS_UPDATE_MARKER` in `lib/coordinatorShared.ts`, which imports nothing so the client can share it). `deliverToTask` sends it as a fresh turn, into a lingering turn, or onto the pending queue. Crash recovery clears `pending_messages`, so a queued update is lost on restart.
+
+**Import graph.** `lib/coordinator.ts`, `lib/coordinatorTools.ts` and `lib/coordinatorPrompt.ts` are in the `PINNED` set of `tests/importGraph.test.ts`. `lib/coordinatorDelivery.ts` reaches the runner and `lib/autoStart.ts` through `await import()` and is in `DYNAMIC_ONLY`. Drivers never import it.
+
+**API.** `GET` and `PATCH /api/coordinator` (the first `GET` creates it), `POST` and `DELETE /api/coordinator/avatar`, `GET /api/coordinator/avatar/[file]`, and `POST /api/coordinator/start/[id]`, all behind the ordinary middleware auth. A change to name, picture or mode publishes the global event `coordinator_changed`.
+
 ## Scheduler and tickers
 
 Three server-owned periodic tickers run background work: firing schedules, sweeping stale
@@ -394,6 +423,7 @@ database reset never touches a user's code.
 | Projects, tasks, transcripts, summaries, session index | `calandria.db` in `CALANDRIA_DB_DIR` (default `~/.calandria`); a pre-rename `~/.zen-orchestrator/orchestrator.db` is kept in place, never moved |
 | Per-task git worktrees | `CALANDRIA_WORKTREES_DIR` (default `~/.calandria/worktrees`); a populated legacy `~/.agent-orchestrator/worktrees` is kept, since git pins each worktree's path absolutely |
 | Cloned project repos | `CALANDRIA_PROJECTS_DIR` (default `~/projects`), always outside every repo |
+| The coordinator's working folder and profile picture | `coordinator/` and `coordinator-avatar/` in `CALANDRIA_DB_DIR` |
 | Claude Code's raw session logs | `~/.claude/projects/...`, managed by Claude Code itself |
 
 With the env unset, nothing moves automatically. Inside an explicit `CALANDRIA_DB_DIR`,

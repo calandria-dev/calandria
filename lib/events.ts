@@ -67,6 +67,7 @@ export type TaskMutationEvent =
   | { type: "tags_changed"; projectId: string }
   | { type: "updates_changed" }
   | { type: "environment_changed" }
+  | { type: "coordinator_changed" }
   | { type: "work_center_changed"; version: 1; instanceId: string; instanceEpoch: string; sequence: number }
   | { type: "notification"; payload: NotificationPayload };
 
@@ -138,6 +139,13 @@ export type EnvironmentChangedWireEvent = {
   type: "environment_changed";
 };
 /**
+ * The coordinator's name, picture or mode changed (app/api/coordinator).
+ * Payload-free and instance-wide: every tab refetches GET /api/coordinator.
+ */
+export type CoordinatorChangedWireEvent = {
+  type: "coordinator_changed";
+};
+/**
  * A Work Center source changed (lib/workCenter/bridge.ts). Carries only the
  * transport identity: a client compares the epoch and sequence with what it
  * holds and refetches GET /api/work-center, so no source detail rides the bus.
@@ -159,6 +167,7 @@ export type GlobalWireEvent =
   | TagsChangedWireEvent
   | UpdatesChangedWireEvent
   | EnvironmentChangedWireEvent
+  | CoordinatorChangedWireEvent
   | WorkCenterChangedWireEvent
   | NotificationWireEvent
   | AgentAuthEvent;

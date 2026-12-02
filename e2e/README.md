@@ -146,6 +146,7 @@ can be removed to reclaim disk.
   | `e2e:fail=<message>` | end the turn with an error event |
   | `e2e:suggest=<title>` | file a suggested task as a real `suggest_task` tool call (tool row, result, then the event), so the transcript's suggestion card is exercised too |
   | `e2e:suggest-into=<project>\|<title>` | file the suggestion into another project (id or name), through the real strict resolver; an unknown ref yields an error event |
+  | `e2e:coord-start=<project>\|<title>` | the coordinator chat's `start_task`: runs the real `startTaskForCoordinator` policy and the injected launch hook, creating and starting a task in that project (or filing it with a Start card in confirm mode), then settles the card onto the tool row |
   | `e2e:permission=<command>` | park the turn on a tool-permission card for that Bash command (runs the real `lib/permissions.ts` gate) |
   | `e2e:blocked=<command>` | that Bash call rejected by the CLI itself: an already-decided card with no buttons, nothing parked on the user |
   | `e2e:ask=[<header>\|]<question>\|<a>,<b>[\|multi]` | park the turn on an AskUserQuestion card, through the real `startAskUser` + `takeAskOutcome` pair the stdio bridge's `ask_user` tool uses. The header is optional and `multi` makes it multi-select; repeat the directive to put several questions on one card |
@@ -185,6 +186,7 @@ can be removed to reclaim disk.
 | `24-model-picker.spec.ts` | hierarchical model picking in new tasks and schedules, provider/model persistence, Recent, and refreshed local models |
 | `25-project-restore.spec.ts` | a reload with no `?project=` returns to the last project open, not the first one in the list |
 | `26-ask-user.spec.ts` | the other half of `lib/asks.ts`: a turn parks on an AskUserQuestion card, it docks below the transcript while the answer is owed and settles back inline once given, and multi-select, "Other" and a two-question card all reach the model. Runs the `startAskUser` / `takeAskOutcome` pair the stdio bridge's `ask_user` uses, so it is the only browser coverage of the non-Claude ask path |
+| `27-coordinator.spec.ts` | the coordinator chat: the sidebar row above the projects, rename persistence, a first message with no session started, `start_task` into another project and the status update when its turn ends, confirm mode with the card's Start, the per-project access switch, and the guards against deleting or filing into its project |
 | `27-code-copy.spec.ts` | the copy button on a transcript code block |
 | `28-updates.spec.ts` | the titlebar update pill: the popover's release notes and per-install upgrade steps, Skip this version and Show again, the Settings switch, and the narrow-window icon. Runs against `e2e/releases-server.mjs`, the releases stand-in `CALANDRIA_UPDATE_FEED_URL` points every server in the suite at, so no run calls github.com |
 
