@@ -167,6 +167,8 @@ already queued. The transcript records that it was sent.
   work across fresh context windows.
 - **Review-to-merge workflow:** inspect diffs, sync branches, resolve
   conflicts, merge, or open a GitHub PR from the same screen.
+  A session working in another repository can point the diff at it with the
+  `set_diff_target` tool.
 - **Attach any file:** drag, paste or pick a screenshot, a log bundle, a
   spreadsheet, or a PDF, up to 25 MB (`CALANDRIA_MAX_UPLOAD_MB`). The file is
   staged on disk outside the worktree and the message carries only its path,

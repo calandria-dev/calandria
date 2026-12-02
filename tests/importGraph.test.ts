@@ -71,6 +71,7 @@ const PINNED = [
   "lib/modelEndpoint.ts",
   "lib/gatewayHealth.ts", //     what models a local endpoint reports; fetch + agentEnv + config, and GET /api/agents probes it on every load
   "lib/agentTools.ts", //        behind the internal agent-tools routes (stdio bridge)
+  "lib/diffTarget.ts", //        set_diff_target policy + external diff; store, events and read-only git only
   "lib/externalMcp.ts", //      the external MCP endpoint's tool server (app/api/mcp); agentTools + runbookTools + the MCP server SDK, no driving
   "lib/agentToolLog.ts", //      the arrival/settle log line every agent-tool call gets; log.mjs only, no driving
   "lib/agentToolCutoff.ts", //   the bridge's cut-off report (issue #364); store + events + the .mjs guard, behind a sync-compiled route

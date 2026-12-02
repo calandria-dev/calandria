@@ -1355,7 +1355,7 @@ export function SessionView({ project, task, tagsById, agents, messages, running
         ) : view === "review" && hasReview ? (
           <ReviewPane taskId={task.id} reviews={reviews} focus={reviewRequest ?? null} mobile onOpenDiff={() => setView("changes")} onOpenDocument={setCollab} onAskResubmit={askResubmit} onChanged={reviewsLoad.reload} />
         ) : view === "changes" ? (
-          <TaskChanges taskId={task.id} taskTitle={task.title} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={changesTick} onSend={onSend} onResolveWithAI={async (id) => {
+          <TaskChanges taskId={task.id} taskTitle={task.title} diffTarget={task.diff_target_path ?? ""} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={changesTick} onSend={onSend} onResolveWithAI={async (id) => {
             const res = await onResolveWithAI(id);
             // A resolution turn started (conflicts, not a clean merge), so jump
             // back to Chat so the user sees the message stream in. When nothing

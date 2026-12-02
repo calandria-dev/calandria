@@ -1299,6 +1299,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:n
 /* "own base": this task is based on a branch that isn't the project's default
    (lib/baseBranch.ts). Absent on every task that follows the default. */
 .tc-base{font-size:11px;font-weight:600;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue);border-radius:99px;padding:1px 8px;}
+/* The pane diffs a repository other than the task's worktree (set_diff_target). */
+.tc-ext{font-size:11px;font-weight:600;color:var(--amber);border:1px solid var(--amber);border-radius:99px;padding:1px 8px;}
 .tc-stat{font-family:var(--mono);font-size:12px;}
 .tc-stat .add,.tc-cnt .add{color:var(--green);}
 .tc-stat .del,.tc-cnt .del{color:var(--red);}

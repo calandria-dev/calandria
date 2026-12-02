@@ -2,7 +2,7 @@
 /* Portable stdio MCP bridge, giving non-Claude agent CLIs (Codex today, any
  * future one) Calandria's task tools (suggest_task / list_tasks / get_task /
  * update_task / move_task / withdraw_suggestion / set_base_branch /
- * update_tag / create_pr), its runbook tools (create_runbook / list_runbooks
+ * set_diff_target / update_tag / create_pr), its runbook tools (create_runbook / list_runbooks
  * / update_runbook), list_projects, expose_service and ask_user.
  *
  * The Claude driver mounts these tools as an in-process SDK MCP server, a
@@ -37,7 +37,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { SUGGEST_TASK, EXPOSE_SERVICE, ASK_USER, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING } from "../lib/agentToolDefs.mjs";
+import { SUGGEST_TASK, EXPOSE_SERVICE, ASK_USER, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING } from "../lib/agentToolDefs.mjs";
 import { guardToolHandler, watchToolCancellation, DEFAULT_AGENT_TOOL_TIMEOUT_MS } from "../lib/agentToolGuard.mjs";
 
 const TASK_ID = process.env.CALANDRIA_TASK_ID || "";
@@ -465,6 +465,23 @@ server.registerTool(
     // (any task in the same project, never one with a live turn that isn't
     // the caller's own), against CALANDRIA_TASK_ID as the trusted caller identity.
     const data = await callInternal("set-base-branch", { branch, task });
+    return { content: [{ type: "text", text: data.text }] };
+  }
+);
+
+server.registerTool(
+  SET_DIFF_TARGET.name,
+  {
+    description: SET_DIFF_TARGET.description,
+    inputSchema: {
+      path: z.string().describe(SET_DIFF_TARGET.params.path),
+      base: z.string().optional().describe(SET_DIFF_TARGET.params.base),
+    },
+  },
+  async ({ path, base }) => {
+    // Forwarded unvalidated; the endpoint resolves and checks the repository
+    // and always writes CALANDRIA_TASK_ID's own row.
+    const data = await callInternal("set-diff-target", { path, base });
     return { content: [{ type: "text", text: data.text }] };
   }
 );
