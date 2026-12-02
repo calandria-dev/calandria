@@ -115,6 +115,8 @@ describe("set_diff_target", () => {
       [other, "--output=/tmp/x", /not a usable git ref/],
       [empty, "", /no commits yet/],
     ];
+    // Outside every allowed root: not home, not a project's parent dir.
+    if (process.platform !== "win32") cases.push(["/etc", "", /outside the directories/]);
     for (const [p, base, re] of cases) {
       const res = await setDiffTargetForAgent(task, p, base);
       expect(res.task).toBeNull();

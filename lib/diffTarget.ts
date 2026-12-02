@@ -11,7 +11,9 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { getProject, getTask, setTaskDiffTarget } from "./store";
+import os from "node:os";
+import { getProject, getTask, listProjectsPlain, setTaskDiffTarget } from "./store";
+import { DIFF_TARGET_ROOTS, PROJECTS_DIR, WORKTREES_DIR } from "./config";
 import { publishGlobal } from "./events";
 import { taskDiff, taskDiffStat, type TaskDiff } from "./git";
 import type { Task } from "./types";
@@ -37,6 +39,28 @@ function canonical(dir: string): string {
   }
 }
 
+/**
+ * Directories a target may sit under: the home directory, the clone and
+ * worktree dirs, the directory holding each project's repo (a harness's
+ * sibling checkout), and CALANDRIA_DIFF_TARGET_ROOTS. Each in both its
+ * spelled and its symlink-resolved form.
+ */
+function allowedRoots(): string[] {
+  const raw = [os.homedir(), PROJECTS_DIR, WORKTREES_DIR, ...DIFF_TARGET_ROOTS];
+  for (const p of listProjectsPlain()) if (p.repo_path) raw.push(path.dirname(path.resolve(p.repo_path)));
+  const out = new Set<string>();
+  for (const r of raw) {
+    if (!r) continue;
+    out.add(path.resolve(r));
+    out.add(canonical(r));
+  }
+  return [...out];
+}
+
+function underRoot(abs: string, roots: string[]): boolean {
+  return roots.some((r) => abs === r || abs.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+}
+
 export type DiffTargetResult =
   | { ok: true; path: string; base: string; reset: boolean }
   | { ok: false; error: string };
@@ -57,7 +81,14 @@ export async function resolveDiffTarget(
   const raw = requested.trim();
   if (!raw) return { ok: true, path: "", base: "", reset: true };
   if (raw.includes("\0")) return { ok: false, error: "the path contains a NUL byte." };
-  const abs = path.isAbsolute(raw) ? raw : path.resolve(cwd || process.cwd(), raw);
+  const abs = path.resolve(cwd || process.cwd(), raw);
+  const roots = allowedRoots();
+  if (!underRoot(abs, roots))
+    return {
+      ok: false,
+      error: `${abs} is outside the directories a diff may track (home, the projects and worktrees directories, ` +
+        `the folders holding each project's repo, and CALANDRIA_DIFF_TARGET_ROOTS).`,
+    };
   let stat: fs.Stats;
   try {
     stat = fs.statSync(abs);
@@ -72,6 +103,8 @@ export async function resolveDiffTarget(
   } catch {
     return { ok: false, error: `${abs} is not inside a git repository.` };
   }
+  if (!underRoot(top, roots))
+    return { ok: false, error: `the repository ${abs} belongs to (${top}) is outside the directories a diff may track.` };
   if (ownWorktree && top === canonical(ownWorktree)) return { ok: true, path: "", base: "", reset: true };
 
   const wanted = base.trim();

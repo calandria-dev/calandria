@@ -323,7 +323,9 @@ the time of the call. A relative `path` resolves against the session's working d
 directory inside the repository works. `path` `""` or the task's own worktree switches back, as
 does the pane's **Show task worktree** button. The pane shows no Merge, PR or Sync actions for an
 external diff, since those act on the task's own branch. It applies only to the calling session's
-own task.
+own task. The repository must sit under the home directory, `CALANDRIA_PROJECTS_DIR`,
+`CALANDRIA_WORKTREES_DIR`, the directory holding a project's repo, or a directory listed in
+`CALANDRIA_DIFF_TARGET_ROOTS`.
 
 **`report_base_rewrite(branch?)`** is the last step of a task that lands an integration branch.
 A task that rebases a branch and force-pushes it leaves every other task cut from that branch
