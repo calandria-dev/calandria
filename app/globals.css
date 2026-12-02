@@ -1522,6 +1522,19 @@ a.tc-btn{display:inline-flex;align-items:center;text-decoration:none;line-height
 .msg-tool{margin-bottom:9px;}
 .initial-tag{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:5px;margin-bottom:9px;}
 
+/* a finished turn's tool calls, folded behind one disclosure row */
+.tgrp{margin-bottom:9px;}
+.tgrp-h{display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:5px 8px;margin-left:-8px;border-radius:var(--r);color:var(--ink-4);font-family:var(--mono);font-size:12px;text-align:left;}
+.tgrp-h:hover{background:var(--surface-2);color:var(--ink-2);}
+.tgrp-chev{flex:0 0 auto;display:inline-flex;transition:transform .14s;}
+.tgrp-chev svg{width:13px;height:13px;}
+.tgrp-chev.open{transform:rotate(90deg);}
+.tgrp-n{flex:0 0 auto;color:var(--ink-2);}
+.tgrp-fail{flex:0 0 auto;color:var(--err);}
+.tgrp-titles{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tgrp-rows{margin-top:6px;padding-left:12px;border-left:1px solid var(--line-2);}
+.tgrp-rows > .msg-tool:last-child{margin-bottom:0;}
+
 /* tool call block (expandable) */
 .tool{font-family:var(--mono);font-size:12px;border-radius:var(--r);border:1px solid var(--line-2);background:var(--surface-2);overflow:hidden;}
 .tool-hrow{display:flex;align-items:center;min-width:0;}

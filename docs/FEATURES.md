@@ -30,6 +30,10 @@ terminals, or transcripts.
    keyboard, and stays visible on a touch screen that has no hover.
 6. A ` ```mermaid ` fence in a message renders as a diagram once the message is complete. While
    the agent is still typing it, the fence shows as code.
+7. Let a turn finish. Its tool calls fold behind one disclosure row per run ("12 tool calls"),
+   so the transcript reads as what the agent said. Click the triangle to see the calls. A running
+   turn always shows its tool calls. Questions, refused permission cards, suggestion cards and issue report
+   cards never fold. Settings → General → **Collapse tool use** turns the folding off.
 
 ## Project context and long conversations
 
@@ -169,8 +173,8 @@ comments, without opening it in your own editor.
 **How to use it:**
 
 1. Click **Collaborate** wherever it appears: on a changed file's diff header in the Changes
-   tab, or on the **Write**/**Edit** tool card in the transcript. It shows up as soon as the
-   file is written, even under a gitignored directory that never appears in the diff. A
+   tab, or on the **Write**/**Edit** tool card in the transcript (once the turn has ended, open
+   the folded tool calls to reach the card). It shows up as soon as the file is written, even under a gitignored directory that never appears in the diff. A
    markdown link to a file in the checkout, in a message or in an open document, opens it the
    same way; a link to an image opens it in a new tab. A markdown image (`![alt](path.png)`)
    naming a file in the checkout, by relative or absolute path, renders inline, including one

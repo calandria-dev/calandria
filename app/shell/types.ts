@@ -687,8 +687,11 @@ export interface Settings {
   // after at least this many minutes in the background. 0 is off (the
   // default); lifecycle.ts has the decision and why it is per device.
   resumeReloadMinutes: number;
+  // Transcript: fold a finished turn's tool calls behind one disclosure row. A running
+  // turn always shows its tool calls. toolGroups.ts owns the grouping.
+  collapseToolUse: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { clearThresholdPct: 75, clearThresholdTokens: 150_000, resumeReloadMinutes: 0 };
+export const DEFAULT_SETTINGS: Settings = { clearThresholdPct: 75, clearThresholdTokens: 150_000, resumeReloadMinutes: 0, collapseToolUse: true };
 
 // Persisted sidebar layout: column widths and collapsed (hidden) state, so the
 // user can carve out more room for the chat and have it stick across reloads.

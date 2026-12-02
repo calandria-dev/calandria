@@ -352,7 +352,10 @@ test("a gitignored file the agent wrote opens from its transcript card, though t
   await expect(page.locator(".tc-file", { hasText: "CHANGELOG.md" })).toBeVisible();
   await expect(page.locator(".tc-file", { hasText: "scratch/notes.md" })).toHaveCount(0);
 
+  // The turn has ended, so its tool calls sit folded behind a disclosure row.
   const card = page.locator(".tool", { hasText: "Write notes.md" });
+  await expect(card).toBeHidden();
+  await page.locator(".tgrp-h", { hasText: "Write notes.md" }).click();
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Collaborate" }).click();
   const modal = page.locator(".modal", { hasText: "Collaborate on document" });

@@ -348,4 +348,15 @@ test("a running command's output streams into its tool row's peek", async ({ pag
   expect(rows.filter((d: { title: string }) => d.title.includes("mock-command"))).toHaveLength(1);
   expect(cmd.result).toContain("line-16");
   expect(settled.messages.filter((m: { content: string }) => m.content === "line-01")).toHaveLength(0);
+
+  // The turn is over: its tool call folds behind a disclosure row, and the
+  // reply is what is left to read. Opening the row brings the call back.
+  const group = page.locator(".tgrp-h");
+  await expect(group).toContainText("2 tool calls");
+  await expect(group).toContainText("mock-command");
+  await expect(page.locator(".msg-tool")).toHaveCount(0);
+  await expect(page.getByText("Mock turn complete")).toBeVisible();
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".tgrp-rows .msg-tool .tool", { hasText: "mock-command" })).toBeVisible();
 });

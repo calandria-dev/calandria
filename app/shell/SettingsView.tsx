@@ -759,6 +759,7 @@ export function SettingsView({ settings, setSetting, appearance, setAppearance, 
     .some((k) => appDefaults[k] === "off");
   const isDefault = settings.clearThresholdPct === DEFAULT_SETTINGS.clearThresholdPct
     && settings.clearThresholdTokens === DEFAULT_SETTINGS.clearThresholdTokens
+    && (settings.collapseToolUse ?? true) === DEFAULT_SETTINGS.collapseToolUse
     && !hasRunDefault
     && !hasBackgroundDefault
     && !hasNotifyDefault;
@@ -828,6 +829,22 @@ export function SettingsView({ settings, setSetting, appearance, setAppearance, 
                   </div>
                   <div className="hlp" style={{ marginTop: 8 }}>
                     Defaults: {DEFAULT_SETTINGS.clearThresholdPct}% or {DEFAULT_SETTINGS.clearThresholdTokens.toLocaleString()} tokens.
+                  </div>
+                </div>
+                <div className="field">
+                  <div className="lab" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {Icon.bolt()} Collapse tool use
+                    <button
+                      role="switch"
+                      aria-label="Collapse tool use"
+                      aria-checked={settings.collapseToolUse ?? true}
+                      className={`in-switch${(settings.collapseToolUse ?? true) ? " on" : ""}`}
+                      style={{ marginLeft: "auto" }}
+                      onClick={() => setSetting("collapseToolUse", !(settings.collapseToolUse ?? true))}
+                    ><span /></button>
+                  </div>
+                  <div className="hlp" style={{ marginTop: 0 }}>
+                    When a turn ends, fold its tool calls behind a disclosure triangle so the agent&apos;s replies are easier to read. A running turn always shows them.
                   </div>
                 </div>
                 <UpdatesField updates={updates} appDefaults={appDefaults} setAppDefault={setAppDefault} />

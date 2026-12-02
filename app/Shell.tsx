@@ -566,6 +566,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
         {task && project ? (
           <SessionView
             key={task.id}
+            collapseTools={o.settings.collapseToolUse ?? true}
             mobile={isMobile}
             onBack={isMobile ? o.goBack : undefined}
             project={project} task={task} tagsById={tagsById} agents={o.agents} messages={o.messages} running={o.running.has(task.id)} blockedBy={o.blockedBy.get(task.id)}
@@ -681,6 +682,7 @@ export default function Shell({ instanceName = "" }: { instanceName?: string }) 
             <div className="session-body">
               <SessionView
                 key={task.id}
+                collapseTools={o.settings.collapseToolUse ?? true}
                 project={project} task={task} tagsById={tagsById} agents={o.agents} messages={o.messages} running={o.running.has(task.id)} blockedBy={o.blockedBy.get(task.id)}
                 transcriptLoading={o.transcriptLoading}
                 onSend={(text) => o.runTurn(task.id, text, false)}
