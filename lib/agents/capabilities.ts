@@ -54,7 +54,8 @@ export function isAgentId(id: string): boolean {
 export function getCapabilities(id: string | null | undefined): AgentCapabilities {
   // Own keys only: an id such as "toString" would otherwise resolve to an
   // inherited Object method and be called as a descriptor thunk.
-  const read = (id && isAgentId(id) && CAPABILITIES[id]) || CAPABILITIES[DEFAULT_AGENT];
+  const own = id && Object.prototype.hasOwnProperty.call(CAPABILITIES, id) ? CAPABILITIES[id] : undefined;
+  const read = typeof own === "function" ? own : CAPABILITIES[DEFAULT_AGENT];
   return read();
 }
 

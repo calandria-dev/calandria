@@ -10,6 +10,7 @@ import { Markdown, type MarkdownLinks } from "../Markdown";
 import { fmtTokens, fmtCostTotal, fmtJobCost, modelLabel, isAwaiting, isPrRed, prFailingChecks, buildSessions, usageSplit, costDisplay, usageTooltip, blockedNote, splitAttachments } from "./format";
 import { AttachmentStrip } from "./attachments";
 import { pendingPromptIds, promptsAreLive } from "./pendingPrompt";
+import { groupTools, liveStart } from "./toolGroups";
 import {
   SLABEL, SSUB, AWAIT_LABEL, STATUSES, PLABEL, PRIORITIES,
   reasoningOptions, permissionOptions, codexSandboxOptions, INHERIT_LABEL, RAIL_W, SESS_MAIN_MIN,
@@ -28,7 +29,7 @@ import { StatusDot, Avatar, Popover, AgentBadge, ProviderBadge, Skel } from "./s
 import { ModelPicker, useModelTree, resolveModelLabel, type ModelPickerValue, type ModelPickerEnvOption } from "./ModelPicker";
 import type { PresentedProvider } from "@/lib/providers/present";
 import { taskProvider } from "@/lib/agentEnv";
-import { MessageView, SessionBreak, type LimitResume, type SuggestionActions } from "./Transcript";
+import { MessageView, SessionBreak, ToolGroupView, type LimitResume, type SuggestionActions } from "./Transcript";
 import { USAGE_LIMIT_NOTICE } from "@/lib/usageLimit";
 import { CollabDoc } from "./CollabDoc";
 import { Composer } from "./Composer";
@@ -571,7 +572,7 @@ function useStableAsync<A extends unknown[], R>(fn: (...args: A) => Promise<R>):
   return useCallback((...args: A) => ref.current(...args), []);
 }
 
-export function SessionView({ coordinator, onOpenTask, project, task, tagsById, agents, messages, running, blockedBy, transcriptLoading, onSend, onStart, onStop, onClear, clearConfirming, onConfirmClear, onCancelClear, onEdit, onReconnect, onSetStatus, onSetPriority, onSetModel, onSetReasoning, onSetPermission, onSetSandbox, onSetSendContext, onSetAutoStart, onSnooze, onUnsnooze, onQueueStart, onCancelQueuedStart, onResolveWithAI, onFixCi, onMerged, onPrCreated, onAnswer, onDecidePermission, onCancelQueued, onStartSuggestion, onAcceptSuggestion, onDismissSuggestion, onBack, mobile, railW, onRailWidth, onRailReset, railCollapsed, onRailCollapse, onRailExpand, diffRequest, reviewRequest }: {
+export function SessionView({ coordinator, onOpenTask, project, task, tagsById, agents, messages, running, blockedBy, transcriptLoading, onSend, onStart, onStop, onClear, clearConfirming, onConfirmClear, onCancelClear, onEdit, onReconnect, onSetStatus, onSetPriority, onSetModel, onSetReasoning, onSetPermission, onSetSandbox, onSetSendContext, onSetAutoStart, onSnooze, onUnsnooze, onQueueStart, onCancelQueuedStart, onResolveWithAI, onFixCi, onMerged, onPrCreated, onAnswer, onDecidePermission, onCancelQueued, onStartSuggestion, onAcceptSuggestion, onDismissSuggestion, onBack, mobile, railW, onRailWidth, onRailReset, railCollapsed, onRailCollapse, onRailExpand, diffRequest, reviewRequest, collapseTools = true }: {
   // Set when this pane is the coordinator chat: one conversation with no
   // worktree, so the diff rail, the git banners and the task controls are
   // left out and the composer is live before any session exists.
@@ -613,6 +614,8 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
   diffRequest?: number;
   // A Work Center review chip opened this task: bring the REVIEW tab (Review segment on phone) forward on one submission.
   reviewRequest?: ReviewFocus | null;
+  /** Fold a finished turn's tool calls behind one disclosure row per run (./toolGroups.ts). */
+  collapseTools?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -849,6 +852,34 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
   // cannot arrive until the card is answered.
   const awaitingAnswer = pendingIds.length > 0;
 
+  // Tool calls stay in the open only while the model is working. A lingering
+  // session (model done, held open for background work) reads as finished, so
+  // its calls fold like an ended turn's. `settledId` is the newest row seen
+  // while not working: a wakeup resumes a lingering session without a user
+  // message, and that row is then the only mark of where the new turn starts.
+  const turnLive = running && !task.background_pending;
+  const settledId = useRef<string | null>(null);
+  const lastRowId = sessions.at(-1)?.messages.at(-1)?.id ?? null;
+  useEffect(() => {
+    if (!turnLive) settledId.current = lastRowId;
+  }, [turnLive, lastRowId]);
+  const grouped = useMemo(
+    () => sessions.map((s, si) => groupTools(
+      s.messages,
+      !collapseTools ? 0 : si === sessions.length - 1 ? liveStart(s.messages, turnLive, settledId.current) : s.messages.length,
+    )),
+    [sessions, collapseTools, turnLive],
+  );
+  // Groups the user opened, by group key. Folded is the default, so a reload
+  // or a task switch starts folded again.
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => { setOpenGroups(new Set()); }, [task.id]);
+  const toggleGroup = useCallback((key: string) => setOpenGroups((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  }), []);
+
   // Auto-scroll only while the user is parked at the bottom. If they scroll up to
   // read earlier output, we leave their position alone even as new messages stream
   // in, and surface a "jump to bottom" button instead.
@@ -896,7 +927,7 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
 
   useEffect(() => {
     if (pinned.current && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages.length, running, pendingIds.length]);
+  }, [messages.length, running, turnLive, pendingIds.length]);
 
   // Switching tasks (or in/out of chat view) always jumps to the latest.
   useEffect(() => {
@@ -942,7 +973,8 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
             <div key={s.n}>
               {si > 0 && s.summaryBefore && <SessionBreak summary={s.summaryBefore} />}
               <div className="session-label"><span className="ln" />Session {s.n}{si === sessions.length - 1 ? " · current" : ""}<span className="ln" /></div>
-              {s.messages.map((m, mi) => {
+              {grouped[si].map((item) => {
+                const renderRow = (m: Msg, mi: number) => {
                 const prev = s.messages[mi - 1];
                 // collapse the repeated "Claude Code" header across an assistant run (text → tool → text)
                 const hideWho = m.role === "assistant" && !!prev && (prev.role === "assistant" || prev.role === "tool");
@@ -954,6 +986,14 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
                 // exactly as it would have with the card in place.
                 if (pendingSet.has(m.id)) return null;
                 return <MessageView key={m.id} m={m} initial={!isCoordinator && mi === 0 && m.role === "user"} hideWho={hideWho} running={running} persona={persona} agent={task.agent} agentLabel={agentLabel(agents, task.agent)} onAnswer={stableAnswer} onDecidePermission={stableDecidePermission} onCancelQueued={stableCancelQueued} onClear={stableClear} onReconnect={stableReconnect} onRetry={stableRetry} onRepairWorktree={stableRepairWorktree} onCollaborate={setCollab} links={links} suggestionActions={suggestionActions} limitResume={last ? limitResume : undefined} />;
+                };
+                if (item.kind === "msg") return renderRow(item.m, item.index);
+                const open = openGroups.has(item.key);
+                return (
+                  <ToolGroupView key={`g:${item.key}`} group={item} open={open} onToggle={toggleGroup}>
+                    {open && item.rows.map((r) => renderRow(r.m, r.index))}
+                  </ToolGroupView>
+                );
               })}
             </div>
           ))}
@@ -1401,7 +1441,7 @@ export function SessionView({ coordinator, onOpenTask, project, task, tagsById, 
         ) : view === "review" && hasReview ? (
           <ReviewPane taskId={task.id} reviews={reviews} focus={reviewRequest ?? null} mobile onOpenDiff={() => setView("changes")} onOpenDocument={setCollab} onAskResubmit={askResubmit} onChanged={reviewsLoad.reload} />
         ) : view === "changes" ? (
-          <TaskChanges taskId={task.id} taskTitle={task.title} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={changesTick} onSend={onSend} onResolveWithAI={async (id) => {
+          <TaskChanges taskId={task.id} taskTitle={task.title} diffTarget={task.diff_target_path ?? ""} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={changesTick} onSend={onSend} onResolveWithAI={async (id) => {
             const res = await onResolveWithAI(id);
             // A resolution turn started (conflicts, not a clean merge), so jump
             // back to Chat so the user sees the message stream in. When nothing

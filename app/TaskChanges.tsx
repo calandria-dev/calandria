@@ -40,6 +40,10 @@ interface DiffResp {
   ahead: number;
   error?: string;
   mergeInProgress?: boolean; // a conflict resolution is staged, awaiting accept/discard
+  // Set when the session pointed this pane at another repository
+  // (set_diff_target): the diff is that repo's since `base`, and nothing here
+  // merges, PRs or syncs it.
+  external?: { path: string; base: string };
   unresolved?: string[]; // files still flagged unmerged
   head?: string | null; // worktree HEAD when this diff was computed; stamped onto new comments as anchor_sha
 }
@@ -561,6 +565,7 @@ export default function TaskChanges({
   onResolveWithAI,
   onSyncChanged,
   refresh,
+  diffTarget = "",
   onSend,
   landingMode = "merge",
 }: {
@@ -581,6 +586,9 @@ export default function TaskChanges({
   // (the session's sync banner accepting a resolution): the review state shown
   // here is otherwise re-read only on mount, a task switch, or a turn ending.
   refresh?: number;
+  // The task row's diff_target_path. Refetches when the session retargets the
+  // pane mid-turn, which no running transition announces.
+  diffTarget?: string;
   // The task's live PR state, straight off the row (lib/prState.ts keeps it
   // fresh). Carries the whole snapshot, not just the URL, because "Squash &
   // merge PR" is enabled off what GitHub actually says: open, not a draft, no
@@ -695,6 +703,23 @@ export default function TaskChanges({
   }, [running, load]);
 
   useEffect(() => { if (refresh) load(); }, [refresh, load]);
+
+  const lastTarget = useRef(diffTarget);
+  useEffect(() => {
+    if (lastTarget.current !== diffTarget) load();
+    lastTarget.current = diffTarget;
+  }, [diffTarget, load]);
+
+  // Back to the task's own worktree: clears the target the session set.
+  const [untracking, setUntracking] = useState(false);
+  const untrack = async () => {
+    setUntracking(true);
+    try {
+      await apiFetch(`/api/tasks/${taskId}/diff`, { method: "DELETE" });
+    } catch { /* the reload below shows whatever state the server kept */ }
+    setUntracking(false);
+    load();
+  };
 
   // Track which file is at the top of the scroll area to highlight it in the list.
   useEffect(() => {
@@ -950,6 +975,13 @@ export default function TaskChanges({
   }
   if (!data) return <div className="tc-note">No data.</div>;
   if (data.error) return <div className="tc-note"><ErrNote onRetry={load}>{data.error}</ErrNote></div>;
+  if (!data.isolated && data.external)
+    return (
+      <div className="tc-note">
+        {data.reason}{" "}
+        <button className="tc-btn" onClick={untrack} disabled={untracking}>Show task worktree</button>
+      </div>
+    );
   if (!data.isolated) return <div className="tc-note">{data.reason || "No isolated branch for this task."}</div>;
 
   const merged = !!data.merged_at || !!data.alreadyMerged;
@@ -969,9 +1001,44 @@ export default function TaskChanges({
   // disabled button is literally the refusal the POST would have returned.
   const prBlock = pr ? prMergeBlocker(pr) : null;
 
+  // Another repository's diff (set_diff_target): what it is, where it lives,
+  // and the way back. No merge, PR or sync here: those act on the task's own
+  // branch, which this diff is not.
+  const ext = data.external;
+  const externalBar = ext && (
+    <div className="tc-bar">
+      <span className="tc-ext" title={`The session working on this task said its work happens in ${ext.path}. This pane shows that repository's changes since ${ext.base.slice(0, 7)}.`}>
+        tracking
+      </span>
+      <code className="tc-branch" title={ext.path}>{ext.path.split(/[\\/]/).filter(Boolean).pop() || ext.path}</code>
+      <code className="tc-branch">{data.branch}</code>
+      <span className="tc-arrow">since {data.baseLabel}</span>
+      {!nothing && (
+        <span className="tc-stat">
+          <b className="add">+{totalAdd}</b> <b className="del">−{totalDel}</b>
+        </span>
+      )}
+      {data.isDirty && <span className="tc-dirty">● uncommitted</span>}
+      {data.ahead > 0 && <span className="tc-ahead">{data.ahead} commit{data.ahead === 1 ? "" : "s"}</span>}
+      {!nothing && (
+        <span className="tc-vseg">
+          <button className={viewMode === "unified" ? "on" : ""} onClick={() => setView("unified")}>Unified</button>
+          <button className={viewMode === "split" ? "on" : ""} onClick={() => setView("split")}>Split</button>
+        </span>
+      )}
+      <span className="tc-spacer" />
+      <button className="tc-btn" onClick={load} disabled={loading || untracking}>
+        {loading ? "…" : "Refresh"}
+      </button>
+      <button className="tc-btn" onClick={untrack} disabled={untracking} title="Stop tracking this repository and show the task's own worktree">
+        Show task worktree
+      </button>
+    </div>
+  );
+
   return (
     <div className="tc-root">
-      <div className="tc-bar">
+      {externalBar || <div className="tc-bar">
         <code className="tc-branch">{data.branch}</code>
         <span className="tc-arrow">→ {data.baseLabel}</span>
         {/* A task on a base of its own is the exception worth pointing at; one
@@ -1086,7 +1153,7 @@ export default function TaskChanges({
             {!pending && !merged && !nothing && <span className="tc-merged faint">Up to date</span>}
           </>
         )}
-      </div>
+      </div>}
 
       {prTitleOpen && !prUrl && (
         <Modal
@@ -1286,7 +1353,7 @@ export default function TaskChanges({
       )}
 
       {nothing ? (
-        <div className="tc-note">No changes on this branch yet.</div>
+        <div className="tc-note">{ext ? `No changes in ${ext.path} since ${data.baseLabel}.` : "No changes on this branch yet."}</div>
       ) : (
         <div className="tc-scroll" ref={scrollRef}>
           {/* overview list: click a file to jump to its diff */}
@@ -1318,7 +1385,7 @@ export default function TaskChanges({
               viewMode={viewMode} comments={comments} diffHead={data.head ?? null} sel={sel} draft={draft} busy={commentBusy}
               onLineClick={onLineClick} onDraftChange={setDraft}
               onSend={() => submitComment(true)} onCommentOnly={() => submitComment(false)} onCancel={cancelComment}
-              onCollaborate={onSend ? setCollab : undefined}
+              onCollaborate={onSend && !ext ? setCollab : undefined}
             />
           ))}
         </div>

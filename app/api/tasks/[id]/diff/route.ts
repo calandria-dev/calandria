@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
-import { getTask, getProject, updateTask } from "@/lib/store";
+import { getTask, getProject, updateTask, setTaskDiffTarget } from "@/lib/store";
+import { publishGlobal } from "@/lib/events";
 import { taskDiff, worktreeMergeStatus } from "@/lib/git";
 import { resolveBaseBranch } from "@/lib/baseBranch";
+import { externalTaskDiff } from "@/lib/diffTarget";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,26 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!task) return NextResponse.json({ error: "not found" }, { status: 404 });
   const project = getProject(task.project_id);
   if (!project) return NextResponse.json({ error: "no project" }, { status: 400 });
+
+  // The session works in another repository and said so (set_diff_target):
+  // diff that one. None of the branch bookkeeping below applies to it, and
+  // none of its self-heal writes may run, since they describe the task's own
+  // branch.
+  if (task.diff_target_path) {
+    try {
+      return NextResponse.json(await externalTaskDiff(task));
+    } catch (e) {
+      return NextResponse.json({
+        isolated: false,
+        files: [],
+        patch: "",
+        isDirty: false,
+        ahead: 0,
+        external: { path: task.diff_target_path, base: task.diff_target_base },
+        reason: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
 
   // No worktree means nothing branch-scoped to diff. Every launch path cuts
   // the worktree before it sets `running`, so a task that has never run is
@@ -105,4 +127,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
+}
+
+// The pane's "Show task worktree": drop the repository a session pointed this
+// task's diff at (set_diff_target). The session can set it again; nothing else
+// about the task changes.
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const task = getTask(id);
+  if (!task) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (task.diff_target_path) {
+    setTaskDiffTarget(id, "", "");
+    publishGlobal(id, { type: "task_edited" });
+  }
+  return NextResponse.json({ ok: true });
 }

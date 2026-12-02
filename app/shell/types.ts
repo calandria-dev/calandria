@@ -119,6 +119,7 @@ export interface TaskRow {
   depends_on: string[]; // task ids this task is blocked by until they're done
   tag_ids: string[]; // the tags this task carries, in tag order (see TagChips.tsx); [] = untagged
   auto_start: number; // 1 = start automatically when the last unfinished blocker is marked done
+  diff_target_path?: string; // repo the Changes pane diffs instead of the worktree ("" = the worktree), set by set_diff_target
   withdrawn_reason: string; // an agent retracted this suggestion and said why ("" = live); pairs with status "cancelled" + suggested 1
   agent_edited_at: number; // ms epoch of the most recent agent edit the user hasn't reviewed yet (0 = nothing outstanding), see AgentEdits.tsx
   base_rewritten_at: number; // ms epoch of an unaddressed base-branch rewrite reported by the task that rewrote it (0 = nothing outstanding), see format.ts isBaseRewritten
@@ -701,8 +702,11 @@ export interface Settings {
   // after at least this many minutes in the background. 0 is off (the
   // default); lifecycle.ts has the decision and why it is per device.
   resumeReloadMinutes: number;
+  // Transcript: fold a finished turn's tool calls behind one disclosure row. A running
+  // turn always shows its tool calls. toolGroups.ts owns the grouping.
+  collapseToolUse: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { clearThresholdPct: 75, clearThresholdTokens: 150_000, resumeReloadMinutes: 0 };
+export const DEFAULT_SETTINGS: Settings = { clearThresholdPct: 75, clearThresholdTokens: 150_000, resumeReloadMinutes: 0, collapseToolUse: true };
 
 // Persisted sidebar layout: column widths and collapsed (hidden) state, so the
 // user can carve out more room for the chat and have it stick across reloads.

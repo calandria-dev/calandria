@@ -59,6 +59,17 @@ export const BACKUP_DIR = readEnv("CALANDRIA_BACKUP_DIR") || path.join(dbLocatio
 export const PROJECTS_DIR = readEnv("CALANDRIA_PROJECTS_DIR") || path.join(homeDir(), "projects");
 
 /**
+ * Extra directories a session may point its Changes pane under with
+ * `set_diff_target`, separated by the platform path delimiter. Always allowed
+ * on top of these: the home directory, PROJECTS_DIR, WORKTREES_DIR, and the
+ * directory holding each project's repo (lib/diffTarget.ts).
+ */
+export const DIFF_TARGET_ROOTS = String(readEnv("CALANDRIA_DIFF_TARGET_ROOTS") || "")
+  .split(path.delimiter)
+  .map((r) => r.trim())
+  .filter((r) => path.isAbsolute(r));
+
+/**
  * Largest single chat attachment, in megabytes (default 25).
  *
  * The cap is about disk and the request buffer, not the context window: an

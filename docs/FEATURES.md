@@ -30,6 +30,10 @@ terminals, or transcripts.
    keyboard, and stays visible on a touch screen that has no hover.
 6. A ` ```mermaid ` fence in a message renders as a diagram once the message is complete. While
    the agent is still typing it, the fence shows as code.
+7. Let a turn finish. Its tool calls fold behind one disclosure row per run ("12 tool calls"),
+   so the transcript reads as what the agent said. Click the triangle to see the calls. A running
+   turn always shows its tool calls. Questions, refused permission cards, suggestion cards and issue report
+   cards never fold. Settings → General → **Collapse tool use** turns the folding off.
 
 ## Project context and long conversations
 
@@ -169,8 +173,8 @@ comments, without opening it in your own editor.
 **How to use it:**
 
 1. Click **Collaborate** wherever it appears: on a changed file's diff header in the Changes
-   tab, or on the **Write**/**Edit** tool card in the transcript. It shows up as soon as the
-   file is written, even under a gitignored directory that never appears in the diff. A
+   tab, or on the **Write**/**Edit** tool card in the transcript (once the turn has ended, open
+   the folded tool calls to reach the card). It shows up as soon as the file is written, even under a gitignored directory that never appears in the diff. A
    markdown link to a file in the checkout, in a message or in an open document, opens it the
    same way; a link to an image opens it in a new tab. A markdown image (`![alt](path.png)`)
    naming a file in the checkout, by relative or absolute path, renders inline, including one
@@ -314,6 +318,18 @@ retarget the edit dialog does (with the same refusals). Retargeting another task
 board as an agent change with a one-click revert. **`update_tag(tag, {name?, description?,
 color?, base_branch?})`** edits a tag's own fields, separately from a task's `tags` list; there
 is no tool to delete a tag, since deleting is a manual, hard-delete action with no undo.
+
+**`set_diff_target(path, base?)`** is for a session whose work lands in a git repository other
+than its task worktree, such as a harness repo whose sessions edit a sibling checkout. It points
+the task's Changes pane, and the board card's +/- footer, at that repository: committed and
+uncommitted changes plus untracked files since `base`, which defaults to the repository's HEAD at
+the time of the call. A relative `path` resolves against the session's working directory, and any
+directory inside the repository works. `path` `""` or the task's own worktree switches back, as
+does the pane's **Show task worktree** button. The pane shows no Merge, PR or Sync actions for an
+external diff, since those act on the task's own branch. It applies only to the calling session's
+own task. The repository must sit under the home directory, `CALANDRIA_PROJECTS_DIR`,
+`CALANDRIA_WORKTREES_DIR`, the directory holding a project's repo, or a directory listed in
+`CALANDRIA_DIFF_TARGET_ROOTS`.
 
 **`report_base_rewrite(branch?)`** is the last step of a task that lands an integration branch.
 A task that rebases a branch and force-pushes it leaves every other task cut from that branch
@@ -1145,7 +1161,7 @@ The endpoint serves these tools:
 
 An external client has no project or task of its own, so every `project` parameter is
 required and an omitted one is refused. `attachments` is not available. The tools that act
-on a running session (`ask_user`, `expose_service`, `create_pr`, `set_base_branch`,
+on a running session (`ask_user`, `expose_service`, `create_pr`, `set_base_branch`, `set_diff_target`,
 `report_base_rewrite`, `report_issue`, and the environment-setting tools) are not offered.
 
 Writes are attributed to "External MCP client". A suggestion lands in the target project's

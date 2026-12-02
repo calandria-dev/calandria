@@ -2,7 +2,7 @@
 
 import { statusUpdateBody } from "@/lib/coordinatorShared";
 import { CoordinatorAvatar } from "./CoordinatorAvatar";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { PlanUsageWindow, ToolData, ToolPeek, AskQuestion, AskAnswers, PermissionDecision, SuggestionCard, IssueReportCard } from "@/lib/types";
 import { Icon } from "../icons";
 import { Markdown, MarkdownImage, type MarkdownLinks } from "../Markdown";
@@ -21,6 +21,7 @@ import { APPROVAL_BLOCKED_NOTICE } from "@/lib/approvalFailure";
 import { BUDGET_EXCEEDED_NOTICE } from "@/lib/budgetFailure";
 import { WORKTREE_REPAIR_NOTICE } from "@/lib/worktreeFailure";
 import type { Msg } from "./types";
+import type { ToolGroup } from "./toolGroups";
 import { Avatar } from "./shared";
 
 // The always-visible "peek" tier: Claude Code's `⎿` line. Counts show no
@@ -750,6 +751,24 @@ function IssueReportView({ data }: { data: ToolData }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// The disclosure row for one run of a finished turn's tool calls
+// (./toolGroups.ts). Folded, it names the count, any failures and the first
+// few calls; open, the rows render beneath it exactly as they did live.
+export function ToolGroupView({ group, open, onToggle, children }: { group: ToolGroup; open: boolean; onToggle: (key: string) => void; children?: ReactNode }) {
+  const n = group.rows.length;
+  return (
+    <div className="tgrp" data-tool-group={group.key}>
+      <button className="tgrp-h" aria-expanded={open} title={open ? "Hide tool calls" : "Show tool calls"} onClick={() => onToggle(group.key)}>
+        <span className={`tgrp-chev ${open ? "open" : ""}`}>{Icon.chevRight()}</span>
+        <span className="tgrp-n">{n} tool call{n === 1 ? "" : "s"}</span>
+        {group.failed > 0 && <span className="tgrp-fail">{group.failed} failed</span>}
+        {!open && <span className="tgrp-titles">{group.titles.join(" · ")}{n > group.titles.length ? " …" : ""}</span>}
+      </button>
+      {open && <div className="tgrp-rows">{children}</div>}
     </div>
   );
 }

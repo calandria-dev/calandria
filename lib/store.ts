@@ -1248,6 +1248,17 @@ export function clearTaskWorktreePath(id: string, opts: { branch?: boolean } = {
 }
 
 /**
+ * Point the Changes pane at another repository, or back at the worktree with
+ * `path` "". Leaves `updated_at` alone: what the pane shows is not a change to
+ * the task the board should sort on.
+ */
+export function setTaskDiffTarget(id: string, path: string, base: string): void {
+  getDb()
+    .prepare("UPDATE tasks SET diff_target_path = ?, diff_target_base = ? WHERE id = ?")
+    .run(path, path ? base : "", id);
+}
+
+/**
  * Write back what GitHub just said about a task's PR, and nothing else, not
  * even `updated_at`, for the reason clearTaskWorktreePath gives.
  *

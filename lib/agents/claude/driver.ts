@@ -2,7 +2,8 @@
 // (lib/agents/types.ts). runTurn() drives one user turn (resume or fresh
 // session; project context appended to the Claude Code system prompt),
 // mounts the Calandria MCP tools (suggest_task / list_projects / list_tasks /
-// get_task / update_task / withdraw_suggestion / expose_service), and
+// get_task / update_task / withdraw_suggestion / set_diff_target /
+// expose_service), and
 // normalizes SDK messages into the StreamEvent contract. The one-shot helpers
 // (summarize / draft / recap) and the wizard's auth flow (delegating to
 // lib/claude-auth.ts) round out the interface.
@@ -48,8 +49,9 @@ import {
   listEnvironmentSettingsForAgent,
   changeEnvironmentSettingForAgent,
 } from "../../agentTools";
+import { setDiffTargetForAgent } from "../../diffTarget";
 import { submitReviewForAgent, getReviewForAgent, withdrawReviewForAgent } from "../../reviews/tool";
-import { SUGGEST_TASK, EXPOSE_SERVICE, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING, START_TASK, MESSAGE_TASK, WATCH_TASK, READ_TASK, COORDINATOR_TOOL_NAMES } from "../../agentToolDefs.mjs";
+import { SUGGEST_TASK, EXPOSE_SERVICE, LIST_PROJECTS, LIST_PROVIDERS, LIST_TASKS, LIST_TAGS, GET_TASK, UPDATE_TASK, MOVE_TASK, UPDATE_TAG, SET_BASE_BRANCH, SET_DIFF_TARGET, REPORT_BASE_REWRITE, CREATE_PR, WITHDRAW_SUGGESTION, SUBMIT_REVIEW, GET_REVIEW, WITHDRAW_REVIEW, CREATE_RUNBOOK, LIST_RUNBOOKS, UPDATE_RUNBOOK, REPORT_ISSUE, LIST_ENVIRONMENT_SETTINGS, CHANGE_ENVIRONMENT_SETTING, START_TASK, MESSAGE_TASK, WATCH_TASK, READ_TASK, COORDINATOR_TOOL_NAMES } from "../../agentToolDefs.mjs";
 import { coordinatorProjects, isCoordinatorProject } from "../../coordinator";
 import { startTaskForCoordinator, messageTaskForCoordinator, watchTaskForCoordinator, readTaskForCoordinator, type CoordinatorToolResult } from "../../coordinatorTools";
 import type { ProposalInput } from "../../advanced-env/proposals";
@@ -651,6 +653,20 @@ function calandriaServer(
           // Everything else, the refusals, the git, the reconciliation, is in
           // lib/baseBranch.ts, shared with POST /api/tasks/[id]/base-branch.
           const { task: updated, text } = await setBaseBranchForAgent(task, args.task, args.branch);
+          return { content: [{ type: "text", text }], ...(updated ? {} : { isError: true }) };
+        }
+      ),
+      tool(
+        SET_DIFF_TARGET.name,
+        SET_DIFF_TARGET.description,
+        {
+          path: z.string().describe(SET_DIFF_TARGET.params.path),
+          base: z.string().optional().describe(SET_DIFF_TARGET.params.base),
+        },
+        async (args: { path: string; base?: string }) => {
+          // Always the closed-over caller's own row: the target says where THIS
+          // session works. Validation and the write are in lib/diffTarget.ts.
+          const { task: updated, text } = await setDiffTargetForAgent(task, args.path, args.base ?? "");
           return { content: [{ type: "text", text }], ...(updated ? {} : { isError: true }) };
         }
       ),

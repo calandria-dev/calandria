@@ -4,6 +4,7 @@ import { resolveHumanActor } from "@/lib/reviews/actor";
 import { taskHasPendingOperation } from "@/lib/reviews/store";
 import { getProject, updateProject, deleteProject, listTasks, listTags, type TaskWithUsage } from "@/lib/store";
 import { removeWorktree, taskDiffStat } from "@/lib/git";
+import { externalDiffStat } from "@/lib/diffTarget";
 import { resolveBaseBranch } from "@/lib/baseBranch";
 import { removeTaskUploads } from "@/lib/uploads";
 import { abortTurn } from "@/lib/abort";
@@ -40,19 +41,21 @@ async function withDiffStats(project: Project, tasks: TaskWithUsage[]) {
     tasks.map(async (t) => {
       // "Needs review" isn't a separate status: it's in_progress plus the
       // awaiting flag, so this one check covers both board columns.
-      if (t.status !== "in_progress" || !t.worktree_path) return t;
-      const cached = diffStatCache.get(t.id);
+      // A task tracking another repo (set_diff_target) totals that repo, the
+      // same diff its Changes pane shows. The key carries the target so a
+      // retarget is not answered from the old repo's cached totals.
+      const external = !!t.diff_target_path;
+      if (t.status !== "in_progress" || (!t.worktree_path && !external)) return t;
+      const key = external ? `${t.id}:${t.diff_target_path}` : t.id;
+      const cached = diffStatCache.get(key);
       if (cached && Date.now() - cached.at < DIFF_STAT_TTL_MS) {
         return { ...t, diff_add: cached.additions, diff_del: cached.deletions };
       }
       try {
-        const { additions, deletions } = await taskDiffStat(
-          project.repo_path,
-          t.worktree_path,
-          t.base_sha,
-          resolveBaseBranch(t, project)
-        );
-        diffStatCache.set(t.id, { at: Date.now(), additions, deletions });
+        const { additions, deletions } = external
+          ? await externalDiffStat(t)
+          : await taskDiffStat(project.repo_path, t.worktree_path, t.base_sha, resolveBaseBranch(t, project));
+        diffStatCache.set(key, { at: Date.now(), additions, deletions });
         return { ...t, diff_add: additions, diff_del: deletions };
       } catch {
         return t;
