@@ -60,7 +60,7 @@ function allowedRoots(): string[] {
 const withSep = (r: string) => (r.endsWith(path.sep) ? r : r + path.sep);
 
 function underRoot(abs: string, roots: string[]): boolean {
-  return roots.some((r) => abs === r || abs.startsWith(withSep(r)));
+  return roots.some((r) => withSep(abs).startsWith(withSep(r)));
 }
 
 export type DiffTargetResult =
@@ -85,10 +85,12 @@ export async function resolveDiffTarget(
   if (raw.includes("\0")) return { ok: false, error: "the path contains a NUL byte." };
   const abs = path.resolve(cwd || process.cwd(), raw);
   const roots = allowedRoots();
-  // The containing root, then the same test inline on `abs`, so the guard sits
-  // directly on the value every filesystem call below reads.
-  const root = roots.find((r) => abs === r || abs.startsWith(withSep(r))) ?? "";
-  if (!root || !(abs === root || abs.startsWith(withSep(root))))
+  // `dir` is `abs` with a trailing separator, so one prefix test covers both
+  // the root itself and anything below it. Every filesystem read below goes
+  // through `dir`, the value the guard tested.
+  const dir = withSep(abs);
+  const root = roots.find((r) => dir.startsWith(withSep(r)));
+  if (!root || !dir.startsWith(withSep(root)))
     return {
       ok: false,
       error: `${abs} is outside the directories a diff may track (home, the projects and worktrees directories, ` +
@@ -96,15 +98,15 @@ export async function resolveDiffTarget(
     };
   let stat: fs.Stats;
   try {
-    stat = fs.statSync(abs);
+    stat = fs.statSync(dir);
   } catch {
-    return { ok: false, error: `${abs} does not exist.` };
+    return { ok: false, error: `${abs} does not exist or is not a directory.` };
   }
   if (!stat.isDirectory()) return { ok: false, error: `${abs} is not a directory. Pass the repository's directory.` };
 
   let top: string;
   try {
-    top = canonical(await git(abs, ["rev-parse", "--show-toplevel"]));
+    top = canonical(await git(dir, ["rev-parse", "--show-toplevel"]));
   } catch {
     return { ok: false, error: `${abs} is not inside a git repository.` };
   }
