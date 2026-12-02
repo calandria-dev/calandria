@@ -1,5 +1,7 @@
 "use client";
 
+import { CoordinatorAvatar } from "./CoordinatorAvatar";
+import type { Persona } from "./Transcript";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GATEWAY_PLAN_ID, type PlanUsageWindow, type Status, type Priority, type AskQuestion, type AskAnswers, type PermissionDecision } from "@/lib/types";
 import { Icon } from "../icons";
@@ -13,6 +15,7 @@ import {
   reasoningOptions, permissionOptions, codexSandboxOptions, INHERIT_LABEL, RAIL_W, SESS_MAIN_MIN,
   type ProjectRow, type TaskRow, type Msg, type SyncStatusResp, type AgentsBundle, type InternalUsageEstimate, type TagRow,
 } from "./types";
+import type { CoordinatorInfo } from "./types";
 import { TagBadges, selectOneTag } from "./TagChips";
 import { isSnoozed, wakeLabel } from "./snooze";
 import { SnoozeButton } from "./SnoozeMenu";
@@ -568,7 +571,13 @@ function useStableAsync<A extends unknown[], R>(fn: (...args: A) => Promise<R>):
   return useCallback((...args: A) => ref.current(...args), []);
 }
 
-export function SessionView({ project, task, tagsById, agents, messages, running, blockedBy, transcriptLoading, onSend, onStart, onStop, onClear, clearConfirming, onConfirmClear, onCancelClear, onEdit, onReconnect, onSetStatus, onSetPriority, onSetModel, onSetReasoning, onSetPermission, onSetSandbox, onSetSendContext, onSetAutoStart, onSnooze, onUnsnooze, onQueueStart, onCancelQueuedStart, onResolveWithAI, onFixCi, onMerged, onPrCreated, onAnswer, onDecidePermission, onCancelQueued, onStartSuggestion, onAcceptSuggestion, onDismissSuggestion, onBack, mobile, railW, onRailWidth, onRailReset, railCollapsed, onRailCollapse, onRailExpand, diffRequest, reviewRequest }: {
+export function SessionView({ coordinator, onOpenTask, project, task, tagsById, agents, messages, running, blockedBy, transcriptLoading, onSend, onStart, onStop, onClear, clearConfirming, onConfirmClear, onCancelClear, onEdit, onReconnect, onSetStatus, onSetPriority, onSetModel, onSetReasoning, onSetPermission, onSetSandbox, onSetSendContext, onSetAutoStart, onSnooze, onUnsnooze, onQueueStart, onCancelQueuedStart, onResolveWithAI, onFixCi, onMerged, onPrCreated, onAnswer, onDecidePermission, onCancelQueued, onStartSuggestion, onAcceptSuggestion, onDismissSuggestion, onBack, mobile, railW, onRailWidth, onRailReset, railCollapsed, onRailCollapse, onRailExpand, diffRequest, reviewRequest }: {
+  // Set when this pane is the coordinator chat: one conversation with no
+  // worktree, so the diff rail, the git banners and the task controls are
+  // left out and the composer is live before any session exists.
+  coordinator?: CoordinatorInfo | null;
+  // Jump to a task in another project, from a card in the coordinator chat.
+  onOpenTask?: (projectId: string, taskId: string) => void;
   project: ProjectRow; task: TaskRow; tagsById: Map<string, TagRow>; agents: AgentsBundle; messages: Msg[]; running: boolean; blockedBy?: string[]; transcriptLoading?: boolean;
   onSend: (t: string) => void; onStart: () => void; onStop: () => void; onClear: () => void; onEdit: () => void;
   clearConfirming?: boolean; onConfirmClear?: () => void; onCancelClear?: () => void;
@@ -657,7 +666,15 @@ export function SessionView({ project, task, tagsById, agents, messages, running
   }, [diffRequest, onReview]);
   const [clearEstimate, setClearEstimate] = useState<InternalUsageEstimate | null>(null);
   const sessions = useMemo(() => buildSessions(messages), [messages]);
-  const hasSession = task.started === 1 || messages.length > 0;
+  const isCoordinator = !!coordinator;
+  const coordinatorName = coordinator?.name ?? "";
+  const coordinatorAvatar = coordinator?.avatar ?? null;
+  // Stable across renders: MessageView is memoized on it.
+  const persona = useMemo<Persona | undefined>(
+    () => (isCoordinator ? { name: coordinatorName, avatar: coordinatorAvatar } : undefined),
+    [isCoordinator, coordinatorName, coordinatorAvatar],
+  );
+  const hasSession = isCoordinator || task.started === 1 || messages.length > 0;
   const awaiting = isAwaiting(task);
   // Live but silent for a long stretch (./idleTurn.ts). The turn is open, the
   // model just isn't producing, so the transcript shows the age beside the
@@ -761,8 +778,8 @@ export function SessionView({ project, task, tagsById, agents, messages, running
   const stableAcceptSuggestion = useStableAsync(async (id: string) => { await onAcceptSuggestion?.(id); });
   const stableDismissSuggestion = useStableAsync(async (id: string) => { await onDismissSuggestion?.(id); });
   const suggestionActions = useMemo<SuggestionActions>(
-    () => ({ projectId: project.id, onStart: stableStartSuggestion, onAccept: stableAcceptSuggestion, onDismiss: stableDismissSuggestion }),
-    [project.id, stableStartSuggestion, stableAcceptSuggestion, stableDismissSuggestion],
+    () => ({ projectId: project.id, onStart: stableStartSuggestion, onAccept: stableAcceptSuggestion, onDismiss: stableDismissSuggestion, inPlace: isCoordinator, onOpen: isCoordinator ? onOpenTask : undefined }),
+    [project.id, stableStartSuggestion, stableAcceptSuggestion, stableDismissSuggestion, isCoordinator, onOpenTask],
   );
   // Worktree-relative path open in collaboration mode from a tool card, or
   // null. Dropped on task switch: the path was resolved against THAT task's
@@ -893,6 +910,16 @@ export function SessionView({ project, task, tagsById, agents, messages, running
       <div className="transcript-wrap">
       <div className="transcript" ref={scrollRef} onScroll={onScroll}>
         <div className="tw">
+          {isCoordinator && !transcriptLoading && messages.length === 0 && (
+            <div className="cointro">
+              <CoordinatorAvatar name={coordinatorName} avatar={coordinatorAvatar} size={56} />
+              <div className="cointro-t">{coordinatorName}</div>
+              <div className="cointro-s">
+                Tell {coordinatorName} what you want done. It works out which projects the request belongs in,
+                starts tasks there, and reports back here when they finish.
+              </div>
+            </div>
+          )}
           {transcriptLoading && messages.length === 0 && (
             // Snapshot hasn't streamed in yet: sketch a user turn and an agent
             // reply so opening a started task never flashes an empty chat.
@@ -926,7 +953,7 @@ export function SessionView({ project, task, tagsById, agents, messages, running
                 // still sees it, so the assistant run's header stays collapsed
                 // exactly as it would have with the card in place.
                 if (pendingSet.has(m.id)) return null;
-                return <MessageView key={m.id} m={m} initial={mi === 0 && m.role === "user"} hideWho={hideWho} running={running} agent={task.agent} agentLabel={agentLabel(agents, task.agent)} onAnswer={stableAnswer} onDecidePermission={stableDecidePermission} onCancelQueued={stableCancelQueued} onClear={stableClear} onReconnect={stableReconnect} onRetry={stableRetry} onRepairWorktree={stableRepairWorktree} onCollaborate={setCollab} links={links} suggestionActions={suggestionActions} limitResume={last ? limitResume : undefined} />;
+                return <MessageView key={m.id} m={m} initial={!isCoordinator && mi === 0 && m.role === "user"} hideWho={hideWho} running={running} persona={persona} agent={task.agent} agentLabel={agentLabel(agents, task.agent)} onAnswer={stableAnswer} onDecidePermission={stableDecidePermission} onCancelQueued={stableCancelQueued} onClear={stableClear} onReconnect={stableReconnect} onRetry={stableRetry} onRepairWorktree={stableRepairWorktree} onCollaborate={setCollab} links={links} suggestionActions={suggestionActions} limitResume={last ? limitResume : undefined} />;
               })}
             </div>
           ))}
@@ -938,9 +965,9 @@ export function SessionView({ project, task, tagsById, agents, messages, running
             // the session is held open for run_in_background work. Say so, or
             // the dots promise imminent output that may be minutes away.
             task.background_pending ? (
-              <div className="msg assistant"><div className="who"><Avatar who="cc" agent={task.agent} /> Agent</div><div className="msg-body"><span style={{ color: "var(--ink-2)", fontStyle: "italic" }}>{task.background_note ? `Session held open: ${task.background_note}. It resumes automatically.` : "Working in background. The session stays open until the task finishes."}</span>{idleTurn && <span className="idle-note" title={IDLE_TITLE}> {idleFor(task.idle_since ?? 0)}.</span>}</div></div>
+              <div className="msg assistant"><div className="who">{persona ? <CoordinatorAvatar name={persona.name} avatar={persona.avatar} size={18} /> : <Avatar who="cc" agent={task.agent} />} {persona?.name ?? "Agent"}</div><div className="msg-body"><span style={{ color: "var(--ink-2)", fontStyle: "italic" }}>{task.background_note ? `Session held open: ${task.background_note}. It resumes automatically.` : "Working in background. The session stays open until the task finishes."}</span>{idleTurn && <span className="idle-note" title={IDLE_TITLE}> {idleFor(task.idle_since ?? 0)}.</span>}</div></div>
             ) : (
-              <div className="msg assistant"><div className="who"><Avatar who="cc" agent={task.agent} /> Agent</div><div className="msg-body">{idleTurn
+              <div className="msg assistant"><div className="who">{persona ? <CoordinatorAvatar name={persona.name} avatar={persona.avatar} size={18} /> : <Avatar who="cc" agent={task.agent} />} {persona?.name ?? "Agent"}</div><div className="msg-body">{idleTurn
                 // The dots keep promising output. After this long they are the
                 // wrong promise on their own, so the gap goes next to them
                 // without removing them: the turn is still live and may simply
@@ -978,12 +1005,12 @@ export function SessionView({ project, task, tagsById, agents, messages, running
         <div className="prompt-dock" role="group" aria-label="Waiting for your answer">
           <div className="prompt-dock-in">
             {pendingMsgs.map((m) => (
-              <MessageView key={m.id} m={m} initial={false} hideWho agent={task.agent} agentLabel={agentLabel(agents, task.agent)} onAnswer={stableAnswer} onDecidePermission={stableDecidePermission} onCancelQueued={stableCancelQueued} links={links} suggestionActions={suggestionActions} />
+              <MessageView key={m.id} m={m} initial={false} hideWho persona={persona} agent={task.agent} agentLabel={agentLabel(agents, task.agent)} onAnswer={stableAnswer} onDecidePermission={stableDecidePermission} onCancelQueued={stableCancelQueued} links={links} suggestionActions={suggestionActions} />
             ))}
           </div>
         </div>
       )}
-      <Composer task={task} agentLabel={agentLabel(agents, task.agent)} disabled={task.started !== 1} running={running} onSend={onSend} onStop={onStop} onClear={onClear} focusSignal={composerFocus} onFocusConsumed={() => setComposerFocus(0)} />
+      <Composer task={task} agentLabel={isCoordinator ? coordinatorName : agentLabel(agents, task.agent)} disabled={task.started !== 1 && !isCoordinator} running={running} onSend={onSend} onStop={onStop} onClear={onClear} focusSignal={composerFocus} onFocusConsumed={() => setComposerFocus(0)} />
     </>
   );
 
@@ -1213,7 +1240,8 @@ export function SessionView({ project, task, tagsById, agents, messages, running
   // underneath it. `useOverflowRail` measures instead, and whatever it drops
   // stays one click away behind "More", which wraps the whole set into rows,
   // driven by the fit rather than by being a phone.
-  const railItems: { key: string; node: ReactNode; drop?: number }[] = [];
+  const allRailItems: { key: string; node: ReactNode; drop?: number }[] = [];
+  const railItems = allRailItems;
   if (mobile && hasSession) railItems.push({ key: "view", node: viewSeg });
   // Live PR state is NOT here. It moved to the diff toolbar (app/TaskChanges.tsx
   // via ./PrChip), beside the Create PR / Squash & merge buttons it reports on.
@@ -1241,6 +1269,14 @@ export function SessionView({ project, task, tagsById, agents, messages, running
   if (hasSession) railItems.push({ key: "edit", node: editBtn, drop: 7 });
   if (hasSession && task.started === 1) railItems.push({ key: "clear", node: clearBtn, drop: 5 });
 
+  // The coordinator chat keeps what applies to a conversation: spend, model,
+  // effort and /clear. Status, priority, permissions, snooze, Edit, Reclaim
+  // and the phone's Changes tab all describe a task with a checkout.
+  if (isCoordinator) {
+    const keep = new Set(["usage", "model", "effort", "clear"]);
+    for (let i = allRailItems.length - 1; i >= 0; i--) if (!keep.has(allRailItems[i].key)) allRailItems.splice(i, 1);
+  }
+
   const dropOrder = railItems.filter((i) => i.drop !== undefined).sort((a, b) => a.drop! - b.drop!);
   // What the rail is currently rendering, at the granularity that changes its
   // width: which items are on it, and the labels they draw rather than the
@@ -1263,8 +1299,14 @@ export function SessionView({ project, task, tagsById, agents, messages, running
           {onBack && <button className="mobile-back" onClick={onBack} title="Back to tasks" aria-label="Back to tasks">{Icon.chevRight({ style: { transform: "rotate(180deg)" } })}</button>}
           <div className="sh-main">
             <div className="crumb">
-              <span className="pic" style={{ width: 16, height: 16, borderRadius: 5, background: project.color, display: "grid", placeItems: "center", color: "#fff", fontSize: 9, fontWeight: 700 }}>{project.name[0]}</span>
-              {project.name} <span className="sep">/</span> task
+              {isCoordinator ? (
+                <><CoordinatorAvatar name={coordinatorName} avatar={coordinatorAvatar} size={16} /> Coordinator <span className="sep">/</span> all projects</>
+              ) : (
+                <>
+                <span className="pic" style={{ width: 16, height: 16, borderRadius: 5, background: project.color, display: "grid", placeItems: "center", color: "#fff", fontSize: 9, fontWeight: 700 }}>{project.name[0]}</span>
+                {project.name} <span className="sep">/</span> task
+                </>
+              )}
               {/*
                * Tags are identity, not controls, so they sit here rather than
                * on the rail below, where they'd compete with the pickers for
@@ -1302,7 +1344,7 @@ export function SessionView({ project, task, tagsById, agents, messages, running
           </div>
         </div>
 
-        {hasSession && (
+        {hasSession && !isCoordinator && (
           <SyncBanner taskId={task.id} running={running} refresh={syncTick} prMode={project.landing_mode === "pr"} onResolveWithAI={onResolveWithAI} onSendPrompt={onSend} onSwitchToChat={() => setView("chat")} onReview={onReview} onMerged={onMerged} onChanged={onBannerChanged} />
         )}
 
@@ -1325,7 +1367,11 @@ export function SessionView({ project, task, tagsById, agents, messages, running
           </div>
         )}
 
-        {!hasSession ? (
+        {isCoordinator ? (
+          <div className="sess-split" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>
+            <div className="sess-main">{chatPane}</div>
+          </div>
+        ) : !hasSession ? (
           <TaskHero task={task} project={project} onStart={onStart} onEdit={onEdit} onSetSendContext={onSetSendContext} onSetAutoStart={onSetAutoStart} running={running} blockedBy={blockedBy} resetAt={resetAt} limitWindow={limitWindow} onQueueStart={onQueueStart} onCancelQueuedStart={onCancelQueuedStart} links={links} />
         ) : !mobile ? (
           // Desktop: transcript beside the DIFF / PREVIEW / CONTEXT rail. The

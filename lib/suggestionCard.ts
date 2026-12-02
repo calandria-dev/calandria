@@ -33,7 +33,9 @@ export interface SuggestionRef {
  * instead of the title, which is human-written prose free to be reworded.
  */
 export function isSuggestTaskTool(name: string | undefined): boolean {
-  return !!name && name.includes("suggest_task");
+  // The coordinator's start_task carries the same card: it names the task it
+  // created or started, and in confirm mode the card's Start is the consent.
+  return !!name && (name.includes("suggest_task") || name.includes("start_task"));
 }
 
 /** Attach `ref` to a tool row's persisted payload. Returns the new JSON. */

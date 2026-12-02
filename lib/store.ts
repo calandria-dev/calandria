@@ -68,7 +68,7 @@ export function listProjects(): (Project & { task_count: number; last_activity: 
             UNION ALL SELECT MAX(m.created_at) FROM messages m
               JOIN tasks t ON t.id = m.task_id WHERE t.project_id = p.id
           )) AS last_activity
-       FROM projects p ORDER BY p.position ASC, p.created_at ASC`
+       FROM projects p WHERE p.kind = 'project' ORDER BY p.position ASC, p.created_at ASC`
     )
     .all() as (Project & { task_count: number; last_activity: number; awaiting_count: number; cost_usd: number; unpriced_turns: number })[];
 }
@@ -79,7 +79,7 @@ export function listProjects(): (Project & { task_count: number; last_activity: 
 // turn's hot path, so counting tasks and summing usage per project is unneeded
 // work there.
 export function listProjectsPlain(): Project[] {
-  return getDb().prepare("SELECT * FROM projects ORDER BY position ASC, created_at ASC").all() as Project[];
+  return getDb().prepare("SELECT * FROM projects WHERE kind = 'project' ORDER BY position ASC, created_at ASC").all() as Project[];
 }
 
 export function getProject(id: string): Project | undefined {
@@ -131,7 +131,7 @@ export function listNeedsYou(): {
          t.pr_number, t.pr_url
        FROM tasks t
        JOIN projects p ON p.id = t.project_id
-       WHERE ${NEEDS_YOU} AND p.deprecated = 0
+       WHERE ${NEEDS_YOU} AND p.deprecated = 0 AND p.kind = 'project'
        ORDER BY waiting_since ASC`
     )
     .all() as ReturnType<typeof listNeedsYou>;
@@ -168,7 +168,7 @@ export function taskAwaitingInput(id: string): boolean {
   const row = getDb()
     .prepare(
       `SELECT 1 AS ok FROM tasks t JOIN projects p ON p.id = t.project_id
-       WHERE t.id = ? AND p.deprecated = 0 AND t.suggested = 0 AND ${AWAITING_ARM} AND ${NOT_SNOOZED}`
+       WHERE t.id = ? AND p.deprecated = 0 AND p.kind = 'project' AND t.suggested = 0 AND ${AWAITING_ARM} AND ${NOT_SNOOZED}`
     )
     .get(id);
   return !!row;
@@ -200,7 +200,7 @@ export function listAllTasksLite(): {
          p.name AS project_name, p.color AS project_color, p.icon AS project_icon
        FROM tasks t
        JOIN projects p ON p.id = t.project_id
-       WHERE t.suggested = 0 AND p.deprecated = 0
+       WHERE t.suggested = 0 AND p.deprecated = 0 AND p.kind = 'project'
        ORDER BY t.updated_at DESC`
     )
     .all() as Omit<ReturnType<typeof listAllTasksLite>[number], "tags">[];
@@ -299,12 +299,12 @@ export function updateProject(id: string, patch: Partial<Omit<Project, "id" | "c
   getDb()
     .prepare(
       `UPDATE projects SET name = ?, icon = ?, sub = ?, color = ?, context = ?, repo_path = ?, branch = ?, landing_mode = ?,
-        auto_reclaim = ?, background_fetch = ?, dev_command = ?, setup_command = ?, test_command = ?, default_agent = ?, send_context = ?, deprecated = ?, default_provider_id = ?,
+        auto_reclaim = ?, background_fetch = ?, coordinator_access = ?, dev_command = ?, setup_command = ?, test_command = ?, default_agent = ?, send_context = ?, deprecated = ?, default_provider_id = ?,
         gateway_max_budget = ?, gateway_key_duration = ?, gateway_mcp = ? WHERE id = ?`
     )
     // landing_mode is normalized, not trusted as given: the column has no CHECK
     // constraint and this is reached straight from PATCH /api/projects/[id].
-    .run(n.name, (n.icon || "?").toUpperCase().slice(0, 1), n.sub, n.color, n.context, n.repo_path, branch, isLandingMode(n.landing_mode) ? n.landing_mode : "merge", n.auto_reclaim ? 1 : 0, n.background_fetch ? 1 : 0, n.dev_command ?? "", n.setup_command ?? "", n.test_command ?? "", n.default_agent || "claude", n.send_context ? 1 : 0, n.deprecated ? 1 : 0, n.default_provider_id ?? null,
+    .run(n.name, (n.icon || "?").toUpperCase().slice(0, 1), n.sub, n.color, n.context, n.repo_path, branch, isLandingMode(n.landing_mode) ? n.landing_mode : "merge", n.auto_reclaim ? 1 : 0, n.background_fetch ? 1 : 0, n.coordinator_access ? 1 : 0, n.dev_command ?? "", n.setup_command ?? "", n.test_command ?? "", n.default_agent || "claude", n.send_context ? 1 : 0, n.deprecated ? 1 : 0, n.default_provider_id ?? null,
       // A budget of 0 is a legitimate (if pointless) cap, so only null/undefined
       // clear it, matching gateway_max_budget's own null-is-unlimited contract.
       n.gateway_max_budget ?? null, n.gateway_key_duration?.trim() ?? "",
@@ -2300,7 +2300,7 @@ export function listWorkCenterTaskRows(): WorkCenterTaskRow[] {
   const rows = getDb()
     .prepare(
       `SELECT t.*, p.name AS project_name, p.deprecated AS project_deprecated
-       FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.suggested = 0`
+       FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.suggested = 0 AND p.kind = 'project'`
     )
     .all() as (WorkCenterTaskRow & { gateway_key_spend?: number })[];
   return rows.map((r) => redactGatewayKey(r) as WorkCenterTaskRow);
@@ -2315,7 +2315,7 @@ export function suggestedCountsByProject(): Map<string, number> {
 }
 
 export function listProjectsForWorkCenter(): { id: string; name: string; deprecated: number; color: string; icon: string }[] {
-  return getDb().prepare("SELECT id, name, deprecated, color, icon FROM projects").all() as { id: string; name: string; deprecated: number; color: string; icon: string }[];
+  return getDb().prepare("SELECT id, name, deprecated, color, icon FROM projects WHERE kind = 'project'").all() as { id: string; name: string; deprecated: number; color: string; icon: string }[];
 }
 
 /** The persisted card for a live ask or permission request, found by its id. */
@@ -2367,6 +2367,7 @@ export function listRecentResultRows(since: number, projectId?: string | null): 
                      THEN (SELECT MAX(s.ended_at) FROM sessions s WHERE s.task_id = t.id) END AS historical_ended_at,
                 COALESCE(t.latest_turn_ended_at, (SELECT MAX(s.ended_at) FROM sessions s WHERE s.task_id = t.id)) AS result_ended_at
            FROM tasks t WHERE t.suggested = 0 AND (@project IS NULL OR t.project_id = @project)
+             AND t.project_id IN (SELECT id FROM projects WHERE kind = 'project')
        ) WHERE result_ended_at >= @since`
     )
     .all({ since, project: projectId ?? null }) as RecentResultRow[];
@@ -2647,10 +2648,10 @@ export function getInstanceUsage(): InstanceUsage {
   const counts = db
     .prepare(
       `SELECT
-         (SELECT COUNT(*) FROM projects) AS projects,
-         (SELECT COUNT(*) FROM tasks WHERE suggested = 0) AS tasks,
-         (SELECT COALESCE(SUM(running), 0) FROM tasks WHERE suggested = 0) AS running_tasks,
-         (SELECT COALESCE(SUM(awaiting_input), 0) FROM tasks WHERE suggested = 0) AS awaiting_tasks,
+         (SELECT COUNT(*) FROM projects WHERE kind = 'project') AS projects,
+         (SELECT COUNT(*) FROM tasks WHERE suggested = 0 AND project_id IN (SELECT id FROM projects WHERE kind = 'project')) AS tasks,
+         (SELECT COALESCE(SUM(running), 0) FROM tasks WHERE suggested = 0 AND project_id IN (SELECT id FROM projects WHERE kind = 'project')) AS running_tasks,
+         (SELECT COALESCE(SUM(awaiting_input), 0) FROM tasks WHERE suggested = 0 AND project_id IN (SELECT id FROM projects WHERE kind = 'project')) AS awaiting_tasks,
          (SELECT COALESCE(MAX(updated_at), 0) FROM tasks WHERE suggested = 0) AS last_activity`
     )
     .get() as {

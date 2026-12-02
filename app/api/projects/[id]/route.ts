@@ -12,6 +12,7 @@ import { removeProjectServices } from "@/lib/services";
 import type { Project } from "@/lib/types";
 import { getProvider } from "@/lib/providers/store";
 import { resolvedTaskProvider } from "@/lib/providers/resolve";
+import { isCoordinatorProject } from "@/lib/coordinator";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const raw = await req.json();
   const patch = raw ?? {};
+  // The coordinator's system project is renamed through /api/coordinator.
+  if (isCoordinatorProject(getProject(id))) return NextResponse.json({ error: "The coordinator chat is managed by Calandria and can't be changed here." }, { status: 400 });
   if ("default_provider_id" in patch && patch.default_provider_id !== null) {
     if (typeof patch.default_provider_id !== "string" || !getProvider(patch.default_provider_id))
       return NextResponse.json({ error: "valid default_provider_id required" }, { status: 400 });
@@ -103,6 +106,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const { id } = await params;
   const project = getProject(id);
   if (!project) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (isCoordinatorProject(project)) return NextResponse.json({ error: "The coordinator chat is managed by Calandria and can't be changed here." }, { status: 400 });
   const tasks = listTasks(id);
   // Same disposition as a task delete: the preview names the blocked tasks and
   // nothing is torn down until a person passes review_disposition=waive_and_delete.

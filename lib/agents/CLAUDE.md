@@ -10,9 +10,21 @@ which agent). What follows is per-driver detail.
 `buildProjectContext()` appended to the Claude Code system prompt. It hosts the Calandria MCP
 tools (`suggest_task`, `list_tasks`, `get_task`, `update_task`, `withdraw_suggestion`, `submit_review`, `get_review`, `withdraw_review`,
 `set_base_branch`, `create_pr`, `list_projects`, `expose_service`,
-`report_issue`), `summarizeTranscript()` for
+`report_issue`, plus `start_task`, `message_task`, `watch_task` and `read_task`, which only the
+coordinator session gets), `summarizeTranscript()` for
 `/clear`, and `draftProjectContext()`, a read-only repo-exploring agent. Auth delegates to
 `lib/claude-auth.ts`.
+
+### Coordinator session
+
+For the coordinator project (`isCoordinatorProject`), `forSession()` filters the tool array to
+`COORDINATOR_TOOL_NAMES` and adds the four coordinator verbs, whose results run through
+`coordinatorResult()` into `TurnHooks.onCoordinatorLaunch` / `onCoordinatorMessage`. The session
+passes `COORDINATOR_DISALLOWED_TOOLS` (`Bash`, `Edit`, `MultiEdit`, `Write`, `NotebookEdit`) as
+`disallowedTools`, and `canUseTool` denies them too and allows `mcp__calandria__*` without a card.
+`additionalDirectories` lists the repos of `coordinatorProjects()`. The Codex and Antigravity bridges
+get `CALANDRIA_COORDINATOR=1`. Codex is read-only through the task's `sandbox_mode`; Antigravity has
+no equivalent restriction.
 
 ### Permission modes
 

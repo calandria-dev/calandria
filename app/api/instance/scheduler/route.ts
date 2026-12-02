@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ensureNotifier } from "@/lib/notifications/dispatcher";
+import { ensureCoordinatorWatcher } from "@/lib/coordinatorDelivery";
 import { startPrPolling } from "@/lib/prState";
 import { startUpdateChecker } from "@/lib/updates/check";
 
@@ -29,6 +30,8 @@ export async function POST() {
   // reach a phone when no tab is open, and the subscriber is otherwise only
   // attached by the first GET /api/events, i.e. by a tab. Idempotent too.
   ensureNotifier();
+  // Reports a watched task's finished turn into the coordinator chat.
+  ensureCoordinatorWatcher();
   const { startScheduler, schedulerHealth } = await import("@/lib/scheduler");
   startScheduler();
   // The queued-start sweep (lib/deferredStart.ts) rides the same ping: a task

@@ -5,6 +5,7 @@ import { Icon } from "../icons";
 import { fmtCostTotal, relTime } from "./format";
 import { SEARCH_MIN, type AgentInfo, type ProjectRow } from "./types";
 import { SearchBar } from "./shared";
+import { CoordinatorAvatar } from "./CoordinatorAvatar";
 
 // Footer line under "Your workspace": the real auth state per connected agent,
 // from GET /api/agents (which reports the EFFECTIVE billing credential: an
@@ -18,13 +19,16 @@ function agentAuthLine(agents: AgentInfo[]): string {
   return parts.length ? parts.join(", ") : "No agent connected";
 }
 
-export function ProjectsColumn({ projects, deprecated, agents, selId, running, width, onSelect, onNew, onOpenAppearance, onReorder, onRestore, onCollapse, settingsActive, onOpenSettings, mobile, badges }: {
+export function ProjectsColumn({ projects, deprecated, agents, selId, running, width, onSelect, onNew, onOpenAppearance, onReorder, onRestore, onCollapse, settingsActive, onOpenSettings, mobile, badges, coordinator, onSelectCoordinator }: {
   projects: ProjectRow[]; deprecated: ProjectRow[]; agents: AgentInfo[]; selId: string | null; running: Set<string>; width: number;
   onSelect: (id: string) => void; onNew: () => void; onOpenAppearance: () => void;
   onReorder: (ids: string[]) => void; onRestore: (id: string) => void; onCollapse: () => void;
   settingsActive: boolean; onOpenSettings: () => void; mobile?: boolean;
   /** Per-project visible needs-you counts from the Work Center snapshot; a project without an entry falls back to its list-row count. */
   badges?: Record<string, { value: number | null; known: number }>;
+  /** The cross-project coordinator chat, listed above the projects. Null or absent hides the row. */
+  coordinator?: { name: string; avatar: string | null; running: boolean; unread: boolean; selected: boolean } | null;
+  onSelectCoordinator?: () => void;
 }) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -59,6 +63,26 @@ export function ProjectsColumn({ projects, deprecated, agents, selId, running, w
       {projects.length >= SEARCH_MIN && <SearchBar value={query} onChange={setQuery} placeholder="Search projects…" />}
       <div className="scroll">
         <div className="proj-list">
+          {coordinator && (
+            <div className="coord-wrap">
+              <button
+                className={`coord-row${coordinator.selected ? " sel" : ""}`}
+                data-testid="coordinator-row"
+                onClick={() => onSelectCoordinator?.()}
+              >
+                <CoordinatorAvatar name={coordinator.name} avatar={coordinator.avatar} size={30} />
+                <div className="coord-meta">
+                  <div className="coord-name">{coordinator.name}</div>
+                  <div className="coord-sub">Coordinator</div>
+                </div>
+                <div className="coord-state">
+                  {coordinator.running
+                    ? <span className="spinner" role="status" aria-label="Working" />
+                    : coordinator.unread && <span className="coord-dot" role="img" aria-label="New message" />}
+                </div>
+              </button>
+            </div>
+          )}
           {shown.map((p) => (
             <button
               key={p.id}

@@ -817,6 +817,54 @@ completing, a banner says so instead of showing a next-run time that will never 
   MCP server's `/mcp__server__prompt`, since checking that would mean spawning your whole server
   fleet; such a prompt saves with a note and runs anyway.
 
+## Coordinator
+
+**What it is:** one chat, listed at the top of the left sidebar above your projects, that works across all of them. You tell it what you want. It works out which project or projects the request belongs in, starts tasks there, follows them, and posts a status update in the chat when a task it is following finishes a turn. On first use it gets a random name.
+
+**How to use it:** click its row in the sidebar and type. The row shows a spinner while it works and an unread dot when one of its turns ends while another view is open. `/clear` starts the conversation fresh; the chat itself can't be deleted.
+
+**What it can do:**
+
+- Start a task in a project, either a new one from a brief it writes or an existing task that was never started. The session runs in its own worktree with that project's defaults, like any task.
+- Send a follow-up to a task that has a session. If a turn is running, the message queues behind it.
+- Watch a task you started yourself and report when its running or next turn ends.
+- Read where a task stands and the tail of its conversation.
+- List projects, providers, tasks and tags, read a task's fields, file suggestions, edit tasks, withdraw suggestions and report a Calandria issue, with the same rules those tools have in a task session.
+
+**What it can't do:**
+
+- It can read and search the repositories of the projects it may use. It can't edit files, write files or run shell commands. To change code it starts a task.
+- It is not offered pull request creation, service exposure, base-branch, review, runbook, move or environment-setting tools.
+- The read-only limit is enforced for Claude Code (the file-changing tools are withheld and denied) and Codex (the session is created with a read-only sandbox). Antigravity has no equivalent restriction, so an Antigravity coordinator can in principle change files in the folders it can reach.
+- It acts when you speak to it or when a task it follows finishes. It doesn't monitor projects in the background or propose work on its own.
+
+### Starting work: two modes
+
+Choose the mode in Settings → General → Coordinator.
+
+| Mode | What happens |
+|-|-|
+| Starts tasks itself (default) | The coordinator creates the task and launches its first turn. |
+| Asks before starting | The coordinator files the task and puts a card with a **Start** button in the chat. Nothing runs until you click it. Start launches the task without leaving the chat, and the card then offers **Open task**. |
+
+### Choosing which projects it can use
+
+Each project's settings (the project context dialog) has **Available to the coordinator**, on by default. Turn it off and the coordinator's tools refuse that project, and it is left out of its project list and its readable directories. Deprecated projects are excluded as well.
+
+### Status updates
+
+When the coordinator starts a task, messages one, or is asked to watch one, it arms a one-shot watch. When that task's turn ends and no follow-up is queued behind it, Calandria consumes the watch and sends the coordinator a message that begins with `[Calandria status update]`: the task, its project, how it stands, its pull request if any, and its last message. Reports from tasks that end within 1.5 seconds of each other arrive as one message. The chat shows such a message as a **Status update** notice, and it starts a fresh turn of the coordinator, or lands in a turn that is lingering or in its queue. To keep following a task, ask for another watch.
+
+Limits: a queued update is lost if the server restarts before it is delivered, and a turn that ends while the server is down produces no update. Use `read_task` (ask the coordinator where a task stands) to catch up.
+
+### Name and picture
+
+Settings → General → Coordinator holds the name (up to 40 characters), a profile picture (PNG, JPEG, GIF or WebP, up to 5 MB) and the mode. The picture is stored under `coordinator-avatar/` beside the database.
+
+### Where it appears
+
+The coordinator is an ordinary task in a hidden system project, so it never shows on a board, in the Work Center, in the "needs you" counts or in the command palette, and raises no notification. Its token spend appears in Insights under its name. The architecture is in [Architecture](ARCHITECTURE.md#the-coordinator).
+
 ## Notifications
 
 ![The Needs you dropdown listing sessions waiting on an answer across projects](images/inbox.png)

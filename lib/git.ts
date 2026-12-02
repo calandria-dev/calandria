@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import path from "node:path";
 import fs from "node:fs";
 import {
+  COORDINATOR_HOME,
   WORKTREES_DIR,
   GIT_FETCH_ENABLED,
   GIT_FETCH_TIMEOUT_MS,
@@ -918,6 +919,10 @@ export async function ensureWorktree(
   taskId: string,
   baseBranch?: string
 ): Promise<WorktreeCut | null> {
+  // The coordinator chat has no repository of its own. Answering null here
+  // covers every launch path at once, since each already treats null as "run
+  // in repo_path", and keeps initRepo from turning its folder into a repo.
+  if (path.resolve(repoPath) === path.resolve(COORDINATOR_HOME)) return null;
   // Refresh the remote-tracking ref before taking the lock. A fetch only
   // writes refs/remotes/*, so it's safe alongside anything else in the repo,
   // and holding the per-repo lock across a network round trip would park

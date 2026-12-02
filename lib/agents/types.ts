@@ -321,6 +321,18 @@ export interface TurnHooks {
    * Fire-and-forget, same contract: not awaited, swallows its own failures.
    */
   onPrOpened(taskId: string): void;
+  /**
+   * The coordinator's `start_task` accepted `taskId` and its first turn should
+   * launch. Injected for the same reason as the two above: the launch lives
+   * behind lib/autoStart.ts. Fire-and-forget, and a failed launch reports
+   * itself on the started task's own transcript.
+   */
+  onCoordinatorLaunch(taskId: string): void;
+  /**
+   * The coordinator's `message_task` wants `text` handed to `taskId` as a
+   * follow-up message. Fire-and-forget, same contract.
+   */
+  onCoordinatorMessage(taskId: string, text: string): void;
 }
 
 /**

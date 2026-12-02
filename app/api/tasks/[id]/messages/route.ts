@@ -16,6 +16,7 @@ import { recordBaseCut } from "@/lib/baseDrift";
 import { MAX_MESSAGE_CHARS } from "@/lib/promptLimits";
 import { worktreePrepNotice } from "@/lib/worktreeFailure";
 import { INITIAL_TASK_PROMPT } from "@/lib/agents/shared";
+import { isCoordinatorProject } from "@/lib/coordinator";
 import type { TaskStreamEvent } from "@/lib/types";
 
 const TOO_LARGE = `Message too large (over ${Math.floor(MAX_MESSAGE_CHARS / 1024)} KB). Paste big text as an attachment instead. It'll be saved as a file and read on demand, keeping it out of the prompt.`;
@@ -171,7 +172,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
       // buildProjectContext() is the canonical source for task title/details;
       // the opening user turn only tells the fresh session to begin that task.
-      const userText = isInitial
+      // The coordinator chat has no brief to begin: its opening turn is the
+      // message the user typed, like every later one.
+      const userText = isInitial && !isCoordinatorProject(proj)
         ? INITIAL_TASK_PROMPT
         : String(text ?? "").trim();
       if (!userText) return new Response(JSON.stringify({ error: "empty message" }), { status: 400 });

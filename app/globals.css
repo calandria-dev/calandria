@@ -346,6 +346,42 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:n
 .proj .pcount{display:flex;align-items:center;gap:3px;flex-shrink:0;font-family:var(--mono);font-size:10px;color:var(--ink-3);white-space:nowrap;}
 .proj .pdot{width:7px;height:7px;border-radius:50%;}
 
+/* coordinator avatar: round, so it reads as a person next to the square project tiles */
+.coav{flex:0 0 auto;border-radius:50%;display:inline-grid;place-items:center;}
+.coav-img{object-fit:cover;background:var(--surface-2);}
+.coav-tile{background:var(--accent);color:#fff;font-weight:700;letter-spacing:-.02em;}
+
+/* coordinator row above the project list: not draggable, never a drop target */
+.coord-wrap{padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--line);}
+.coord-row{
+  display:flex;align-items:center;gap:10px;padding:calc(8px*var(--density)) 9px;border-radius:var(--r);
+  cursor:pointer;position:relative;transition:background .12s;width:100%;text-align:left;
+}
+.coord-row:hover{background:var(--panel);}
+.coord-row.sel{background:var(--panel);box-shadow:inset 2px 0 0 var(--accent);}
+.coord-meta{flex:1;min-width:0;}
+.coord-name{font-weight:650;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em;}
+.coord-sub{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-top:1px;}
+.coord-state{display:flex;align-items:center;flex-shrink:0;}
+.coord-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);}
+
+/* coordinator settings section */
+.coset-pic{display:flex;align-items:center;gap:14px;}
+.coset-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.coset-file{display:none;}
+.coset-err{margin-top:8px;font-size:12px;color:var(--err);}
+.coset-name{max-width:320px;}
+
+/* Coordinator chat: a status update the server wrote, and the empty-chat intro. */
+.costatus{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;}
+.costatus-head{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);}
+.costatus-head svg{width:13px;height:13px;}
+.costatus-body{margin-top:6px;font-size:13px;color:var(--ink-2);}
+.costatus-body summary{cursor:pointer;color:var(--ink);}
+.cointro{margin:auto;padding:48px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;}
+.cointro-t{font-size:18px;font-weight:650;letter-spacing:-.01em;}
+.cointro-s{max-width:420px;font-size:13.5px;line-height:1.5;color:var(--ink-2);}
+
 /* deprecated area: set-aside projects, collapsed by default at the list's foot */
 .dep-area{margin-top:8px;padding-top:6px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;}
 .dep-head{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:var(--r);width:100%;text-align:left;cursor:pointer;color:var(--ink-3);font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}

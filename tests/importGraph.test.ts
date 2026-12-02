@@ -49,6 +49,9 @@ const PINNED = [
   "lib/agents/claude/executionObserver.ts", // folds native background events into an observation; pure
   "lib/codexSandbox.ts", // shared sandbox values for settings validation and the browser
   "lib/backgroundFetch.ts", // the per-project background fetch on the scheduler's ticker; store, config and git only
+  "lib/coordinator.ts", // coordinator project, settings and watch registry; store, db and agent connections only
+  "lib/coordinatorTools.ts", // coordinator tool policy; returns launches instead of performing them
+  "lib/coordinatorPrompt.ts", // coordinator system prompt text; coordinator, store and config only
   "lib/store.ts", //     imported by nearly everything, so it must stay SDK-free
   "lib/services.ts", //  behind sync-compiled routes (grant, services-restore)
   "lib/db.ts",
@@ -179,6 +182,7 @@ const PINNED = [
 // exists; the acyclicity test below is what keeps it that way.
 const DYNAMIC_ONLY = [
   "lib/autoStart.ts", // launches turns, but its importers are sync route entries
+  "lib/coordinatorDelivery.ts", // launches and delivers turns for the coordinator; its importers are sync route entries
   "lib/deferredStart.ts", // imports lib/autoStart statically and reaches the runner the same way
   // Reclaiming a landed task marks it done, and a non-terminal → terminal
   // transition has to release whatever was blocked on it, the same sweep the

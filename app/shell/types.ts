@@ -26,6 +26,8 @@ export interface ProjectRow {
   landing_mode: LandingMode; // how work lands on `branch`: "merge" (local merge) or "pr" (protected, finish by opening a PR)
   auto_reclaim: number; // 1 = once a task's work lands and no turn executes, close it and reclaim its checkout (lib/reclaim.ts)
   background_fetch: number; // 1 = fetch the base branch in the background and fast-forward it when safe (lib/backgroundFetch.ts)
+  kind: "project" | "coordinator"; // "coordinator" = the hidden system project behind the coordinator chat; never in the project list
+  coordinator_access: number; // 1 = the coordinator may read this project's repo and start work in it
   dev_command: string;
   setup_command: string;
   test_command: string;
@@ -47,6 +49,18 @@ export interface ProjectRow {
   // so `cost_usd` above is a floor, not the whole figure. See
   // ProviderPricing in lib/agentEnv.ts.
   unpriced_turns: number;
+}
+/** The coordinator chat as GET /api/coordinator serves it. */
+export interface CoordinatorInfo {
+  name: string;
+  /** URL of the profile picture, or null for the initial on a colored tile. */
+  avatar: string | null;
+  /** "direct" starts tasks itself; "confirm" files them with a Start button. */
+  mode: "direct" | "confirm";
+  name_max: number;
+  project_id: string;
+  project: ProjectRow;
+  task: TaskRow;
 }
 export interface TaskRow {
   id: string;

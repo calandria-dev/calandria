@@ -62,6 +62,8 @@ export function init(db: Database.Database) {
       -- actually set up. See lib/reclaim.ts.
       auto_reclaim INTEGER NOT NULL DEFAULT 0,
       background_fetch INTEGER NOT NULL DEFAULT 0,
+      kind TEXT NOT NULL DEFAULT 'project',
+      coordinator_access INTEGER NOT NULL DEFAULT 1,
       -- Per-project managed services: the dev server command (long-running) plus
       -- optional one-shot setup/test commands, supervised by lib/services.ts.
       -- port is the project's stable, deterministic port (see lib/config.ts),
@@ -595,6 +597,13 @@ export function init(db: Database.Database) {
     -- App-level key/value preferences that must be readable server-side (e.g. the
     -- default reasoning level + permission mode a task inherits when it hasn't
     -- overridden them). Distinct from the browser-local UI settings in localStorage.
+    -- Tasks the coordinator is waiting to hear back from (lib/coordinatorWake.ts).
+    -- One-shot: the row is deleted when its turn-end report is delivered.
+    CREATE TABLE IF NOT EXISTS coordinator_watches (
+      task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+      origin TEXT NOT NULL DEFAULT 'started',
+      created_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS settings (
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
@@ -1127,6 +1136,11 @@ export function migrate(db: Database.Database, options: { seedProviders?: boolea
   add("auto_reclaim", "INTEGER NOT NULL DEFAULT 0");
   // 1 = fetch the base branch on the scheduler's ticker and fast-forward it when that is safe (lib/backgroundFetch.ts)
   add("background_fetch", "INTEGER NOT NULL DEFAULT 0");
+  // 'project' for every ordinary row. 'coordinator' marks the one hidden system
+  // project that holds the cross-project coordinator chat (lib/coordinator.ts).
+  add("kind", "TEXT NOT NULL DEFAULT 'project'");
+  // 1 = the coordinator may read this project's repo and start work in it.
+  add("coordinator_access", "INTEGER NOT NULL DEFAULT 1");
   add("recap", "TEXT NOT NULL DEFAULT ''");
   add("recap_at", "INTEGER NOT NULL DEFAULT 0");
   add("recap_covers_at", "INTEGER NOT NULL DEFAULT 0");

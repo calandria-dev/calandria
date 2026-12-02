@@ -6,6 +6,7 @@ import type { ResolveResult } from "../TaskChanges";
 import { apiFetch, jget, jsend } from "./api";
 import { isAwaiting, blockerTitles, formatAnswersText } from "./format";
 import { nextWake, wasSnoozed } from "./snooze";
+import { useCoordinator } from "./useCoordinator";
 import { loadPersist, readUrlSel, landingSelection, type StoredSel, type UrlSel } from "./persist";
 import { DEFAULT_SETTINGS, EMPTY_AGENTS, type AgentsBundle, type BulkMoveResult, type OnboardingT, type ProjectRow, type RunbookRow, type RunbooksResponse, type SaveAction, type TaskRow, type TagRow } from "./types";
 import type { TaskMovePatch } from "./TaskBoard";
@@ -110,7 +111,16 @@ export function useShell() {
   // Shown after the built-in tutorial task is merged: the "now build your own" nudge.
   const [nudge, setNudge] = useState(false);
 
-  const project = useMemo(() => projects.find((p) => p.id === selProj) ?? null, [projects, selProj]);
+  // The coordinator chat is selected like a project: its system project is in
+  // no list, so `project` resolves it from the coordinator's own fetch, and
+  // everything keyed on the selection (the task stream, sends, /clear) applies.
+  const coord = useCoordinator(selProj);
+  const coordinatorProject = coord.coordinator?.project ?? null;
+  const reloadCoordinator = coord.reload;
+  const project = useMemo(
+    () => projects.find((p) => p.id === selProj) ?? (coordinatorProject && coordinatorProject.id === selProj ? coordinatorProject : null),
+    [projects, selProj, coordinatorProject]
+  );
   const activeProjects = useMemo(() => projects.filter((p) => !p.deprecated), [projects]);
   const deprecatedProjects = useMemo(() => projects.filter((p) => p.deprecated), [projects]);
   const realTasks = useMemo(() => tasks.filter((t) => !t.suggested).sort(byRecency), [tasks]);
@@ -298,7 +308,8 @@ export function useShell() {
     ? appDefaults.recap_mode
     : "automatic";
   const { recaps, fetchRecap } = useRecaps({
-    selProj, selTask, tasks, setSelTask, selProjRef,
+    // The coordinator chat has no recap and no landing decision to make.
+    selProj: coord.selected ? null : selProj, selTask, tasks, setSelTask, selProjRef,
     settingsReady: appDefaultsReady,
     backgroundJobs: appDefaults.background_jobs !== "off",
     recapMode,
@@ -346,8 +357,16 @@ export function useShell() {
   // initial load (also the Retry target when the first fetch fails)
   const boot = useCallback(() => {
     setBootError(null);
-    jget<ProjectRow[]>("/api/projects").then((ps) => {
+    // The coordinator rides the same boot: a reload that left off in its chat
+    // lands back there, and it resolves null on an instance that can't serve it.
+    Promise.all([jget<ProjectRow[]>("/api/projects"), reloadCoordinator()]).then(([ps, c]) => {
       setProjects(ps);
+      const want = urlSelRef.current?.project ?? storedSelRef.current?.selProj;
+      if (c && want === c.project_id && !selProjRef.current) {
+        setSelProj(c.project_id);
+        setSelTask(c.task.id);
+        selProjRef.current = c.project_id;
+      }
       // The last project open wins over the first one in the list; the remembered
       // task rides along only when the landing project matches the one it belongs
       // to, and ?home=1 restores the project-home pane (Runbooks/Schedules), which
@@ -365,7 +384,7 @@ export function useShell() {
     }).catch((e) => {
       setBootError(e instanceof Error ? e.message : String(e));
     });
-  }, []);
+  }, [reloadCoordinator]);
   useEffect(() => { boot(); }, [boot]);
 
   // Entering a project loads its tasks but does not auto-pick one; the landing
@@ -616,6 +635,19 @@ export function useShell() {
 
   // ---------- actions ----------
   const selectProject = (id: string) => { setSelProj(id); setSelTask(null); setView("workspace"); };
+  // Open the coordinator chat. Its one task is selected with it, so the
+  // session pane has something to show without a task list.
+  const selectCoordinator = () => {
+    const c = coord.coordinator;
+    if (!c) return;
+    setSelProj(c.project_id);
+    setSelTask(c.task.id);
+    setView("workspace");
+  };
+  // Start a task from its card in the coordinator chat without leaving the chat.
+  const startSuggestionInPlace = async (id: string) => {
+    await jsend(`/api/coordinator/start/${id}`, "POST");
+  };
   // The project list: the workspace's first column on desktop, its own pane on a phone (no project selected).
   const showProjectList = () => {
     if (window.matchMedia("(max-width: 760px)").matches) { setSelProj(null); setSelTask(null); }
@@ -1035,7 +1067,7 @@ export function useShell() {
     if (selProj) await loadTasks(selProj, false);
   };
 
-  const saveContext = async (patch: { name: string; context: string; send_context: number; repo_path: string; branch: string; landing_mode: LandingMode; auto_reclaim: number; background_fetch: number; dev_command: string; setup_command: string; test_command: string; default_provider_id: string | null; gateway_max_budget: number | null; gateway_key_duration: string; gateway_mcp: string[] }) => {
+  const saveContext = async (patch: { name: string; context: string; send_context: number; repo_path: string; branch: string; landing_mode: LandingMode; auto_reclaim: number; background_fetch: number; coordinator_access?: number; dev_command: string; setup_command: string; test_command: string; default_provider_id: string | null; gateway_max_budget: number | null; gateway_key_duration: string; gateway_mcp: string[] }) => {
     if (!project) return;
     await jsend(`/api/projects/${project.id}`, "PATCH", patch);
     const ps = await jget<ProjectRow[]>("/api/projects");
@@ -1121,7 +1153,7 @@ export function useShell() {
     servicesOpen, setServicesOpen, servicesMounted, setServicesMounted, servicesHeight, setServicesHeight,
     // actions
     projectHome, setSelTask, showProjectHome, setProjectHome, goBack, fetchRecap, runTurn, answerQuestion, decidePermission, stopTurn, cancelQueued, resolveConflictsWithAI, fixCi,
-    selectProject, showProjectList, goToTask, navEpoch, clearSession, setStatus, setPriority, setModel, snoozeTask, unsnoozeTask, ackRun, queueStart, cancelQueuedStart,
+    selectProject, selectCoordinator, startSuggestionInPlace, coord, showProjectList, goToTask, navEpoch, clearSession, setStatus, setPriority, setModel, snoozeTask, unsnoozeTask, ackRun, queueStart, cancelQueuedStart,
     setReasoning, setPermission, setSandbox, setSendContext, setAutoStart, createTask, createTag, tagTasks, runRunbook, saveTask, removeTask, moveTask, moveTaskToProject, moveTasksToProject, startSuggestion, acceptSuggestion,
     dismissSuggestion, saveContext, createProject, reorderProjects, removeProject, setDeprecated,
     resetSettings, setProjectDefaultAgent,

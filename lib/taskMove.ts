@@ -109,7 +109,9 @@ export async function moveTasksToProject(
   opts: MoveOptions = {}
 ): Promise<TaskMoveOutcome | null> {
   return withTaskLocks(ids, async () => {
-    if (!getProject(projectId)) return null;
+    // The coordinator's system project is never a destination.
+    const destination = getProject(projectId);
+    if (!destination || destination.kind !== "project") return null;
     if (opts.refuseAutomaticStart) {
       const launchEnabled = ids
         .map((id) => getTask(id))
@@ -138,7 +140,9 @@ export async function moveTasksToProject(
     // unconditional no-op with nothing to refuse, so a live turn on one of
     // those must not be turned into a refusal here.
     const live = new Set(ids.filter((id) => hasTurn(id) && getTask(id)?.project_id !== projectId));
-    let candidates = ids.filter((id) => !live.has(id));
+    // The coordinator's own chat stays in its system project.
+    const coordinatorIds = new Set(ids.filter((id) => !live.has(id) && getProject(getTask(id)?.project_id ?? "")?.kind === "coordinator"));
+    let candidates = ids.filter((id) => !live.has(id) && !coordinatorIds.has(id));
 
     // Only the tasks the caller answered for. Everything else keeps the plain
     // rules: a started one among them is still refused, with its checkout
@@ -170,6 +174,7 @@ export async function moveTasksToProject(
       ...result.skipped,
       ...refused,
       ...[...live].map((id) => ({ id, reason: "a task with a running turn can't be moved" })),
+      ...[...coordinatorIds].map((id) => ({ id, reason: "the coordinator chat can't be moved" })),
     ];
     // Nothing changed hands: no event, so a selection of started tasks doesn't
     // make every other tab reload its lists for nothing.

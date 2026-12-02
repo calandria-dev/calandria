@@ -23,6 +23,8 @@ import { modelLabel, relTime } from "./format";
 import type { PushDevice } from "@/lib/push/types";
 import type { PermissionMatchKind, PermissionRule } from "@/lib/types";
 import type { Updates } from "./useUpdates";
+import type { CoordinatorApi } from "./useCoordinator";
+import { CoordinatorAvatar } from "./CoordinatorAvatar";
 
 // Log out, at the foot of the settings nav rather than in a section of its own.
 // Calandria has no users, so there is no account to show: the only session that
@@ -650,7 +652,80 @@ const SETTINGS_SECTIONS: { id: string; label: string; icon: () => React.ReactNod
   { id: "setup", label: "Setup", icon: Icon.bolt },
 ];
 
-export function SettingsView({ settings, setSetting, appearance, setAppearance, appDefaults, setAppDefault, setAppDefaultMany, agents, onAgentsRefresh, onReset, onRerunSetup, onClose, initialSection, initialProviderAgent, updates, currentProjectId, projects }: {
+const COORDINATOR_MODES = [
+  ["direct", "Starts tasks itself", "It creates and starts tasks in your projects when you ask for work."],
+  ["confirm", "Asks before starting", "It files each task with a Start button in the chat. Nothing runs until you click."],
+] as const;
+
+// General-tab section for the cross-project coordinator: its name, picture and
+// whether it starts tasks itself. Rendered only once the instance serves one.
+function CoordinatorSettings({ api }: { api: CoordinatorApi }) {
+  const c = api.coordinator!;
+  const [name, setName] = useState(c.name);
+  const [nameErr, setNameErr] = useState<string | null>(null);
+  const [picErr, setPicErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { setName(c.name); }, [c.name]);
+
+  const commitName = async () => {
+    const next = name.trim();
+    if (!next || next === c.name) { setName(c.name); return; }
+    setNameErr(null);
+    try { await api.rename(next); } catch (e) { setNameErr(e instanceof Error ? e.message : String(e)); }
+  };
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setPicErr(null);
+    try { await fn(); } catch (e) { setPicErr(e instanceof Error ? e.message : String(e)); }
+    setBusy(false);
+  };
+
+  return (
+    <div className="field" data-testid="coordinator-settings">
+      <div className="lab">{Icon.spark()} Coordinator</div>
+      <div className="hlp" style={{ marginTop: 0, marginBottom: 10 }}>
+        One chat that works across your projects: it routes a request to the right project, starts tasks there, and reports back when they finish. Choose which projects it can use in each project&apos;s settings.
+      </div>
+
+      <div className="lab">Name</div>
+      <input
+        type="text" className="coset-name" value={name} maxLength={c.name_max}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => void commitName()}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      />
+      {nameErr && <div className="coset-err" role="alert">{nameErr}</div>}
+
+      <div className="lab" style={{ marginTop: 14 }}>Picture</div>
+      <div className="coset-pic">
+        <CoordinatorAvatar name={c.name} avatar={c.avatar} size={56} />
+        <div className="coset-actions">
+          <button className="btn btn-line btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>Upload picture</button>
+          {c.avatar && <button className="btn btn-line btn-sm" disabled={busy} onClick={() => void run(() => api.removeAvatar())}>Remove</button>}
+        </div>
+        <input
+          ref={fileRef} type="file" className="coset-file" accept="image/png,image/jpeg,image/gif,image/webp"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void run(() => api.uploadAvatar(file));
+          }}
+        />
+      </div>
+      {picErr && <div className="coset-err" role="alert">{picErr}</div>}
+
+      <div className="lab" style={{ marginTop: 14 }}>Starting work</div>
+      <div className="seg wrap" style={{ maxWidth: 520 }}>
+        {COORDINATOR_MODES.map(([value, label]) => (
+          <button key={value} className={c.mode === value ? "on" : ""} onClick={() => void api.setMode(value)}>{label}</button>
+        ))}
+      </div>
+      <div className="hlp" style={{ marginTop: 10 }}>{COORDINATOR_MODES.find(([v]) => v === c.mode)?.[2]}</div>
+    </div>
+  );
+}
+
+export function SettingsView({ settings, setSetting, appearance, setAppearance, appDefaults, setAppDefault, setAppDefaultMany, agents, onAgentsRefresh, onReset, onRerunSetup, onClose, initialSection, initialProviderAgent, updates, currentProjectId, projects, coordinator }: {
   settings: Settings;
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   appearance: Appearance;
@@ -671,6 +746,8 @@ export function SettingsView({ settings, setSetting, appearance, setAppearance, 
   currentProjectId?: string | null;
   /** Every active project, for the hooks panel's fallback picker when no project is selected. */
   projects?: { id: string; name: string }[];
+  /** The coordinator's identity and settings. Absent or null hides the Coordinator section. */
+  coordinator?: CoordinatorApi;
 }) {
   const [section, setSection] = useState<string>(
     initialSection && SETTINGS_SECTIONS.some((s) => s.id === initialSection) ? initialSection : SETTINGS_SECTIONS[0].id
@@ -803,6 +880,7 @@ export function SettingsView({ settings, setSetting, appearance, setAppearance, 
           <div className="settings-body">
             {section === "general" && (
               <>
+                {coordinator?.coordinator && <CoordinatorSettings api={coordinator} />}
                 <div className="field">
                   <div className="lab">{Icon.clear()} /clear recommendation threshold</div>
                   <div className="hlp" style={{ marginTop: 0, marginBottom: 10 }}>

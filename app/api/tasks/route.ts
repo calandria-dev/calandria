@@ -6,6 +6,7 @@ import { attachmentKindOf, joinAttachmentText } from "@/lib/uploadTypes";
 import { getProvider } from "@/lib/providers/store";
 import { isCodexSandboxMode } from "@/lib/codexSandbox";
 import { checkReasoningForAgent } from "@/lib/agents/capabilities";
+import { isCoordinatorProject } from "@/lib/coordinator";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const body = await req.json();
   const project = body?.project_id ? getProject(body.project_id) : undefined;
-  if (!project)
+  // The coordinator's system project holds its one chat and nothing else.
+  if (!project || isCoordinatorProject(project))
     return NextResponse.json({ error: "valid project_id required" }, { status: 400 });
   if (!body?.title?.trim()) return NextResponse.json({ error: "title required" }, { status: 400 });
   if (body.provider_id !== undefined && body.provider_id !== null && (typeof body.provider_id !== "string" || !getProvider(body.provider_id)))

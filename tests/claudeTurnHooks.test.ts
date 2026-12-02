@@ -43,7 +43,7 @@ beforeEach(() => {
  */
 async function toolsFor(task: Task, project: Project, hooks?: Partial<TurnHooks>): Promise<Map<string, ToolStub>> {
   // Partial + no-op defaults so each case names only the hook it is about.
-  const full: TurnHooks | undefined = hooks && { onTaskCleared: () => {}, onPrOpened: () => {}, ...hooks };
+  const full: TurnHooks | undefined = hooks && { onTaskCleared: () => {}, onPrOpened: () => {}, onCoordinatorLaunch: () => {}, onCoordinatorMessage: () => {}, ...hooks };
   for await (const _ev of claudeDriver.runTurn(task, project, "hello", undefined, full)) void _ev;
   const options = (queryMock.mock.calls[0]?.[0] as { options?: Record<string, unknown> })?.options ?? {};
   const server = (options.mcpServers as { calandria?: { tools?: ToolStub[] } })?.calandria;
