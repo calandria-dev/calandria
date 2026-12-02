@@ -57,8 +57,10 @@ function allowedRoots(): string[] {
   return [...out];
 }
 
+const withSep = (r: string) => (r.endsWith(path.sep) ? r : r + path.sep);
+
 function underRoot(abs: string, roots: string[]): boolean {
-  return roots.some((r) => abs === r || abs.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+  return roots.some((r) => abs === r || abs.startsWith(withSep(r)));
 }
 
 export type DiffTargetResult =
@@ -83,7 +85,10 @@ export async function resolveDiffTarget(
   if (raw.includes("\0")) return { ok: false, error: "the path contains a NUL byte." };
   const abs = path.resolve(cwd || process.cwd(), raw);
   const roots = allowedRoots();
-  if (!underRoot(abs, roots))
+  // The containing root, then the same test inline on `abs`, so the guard sits
+  // directly on the value every filesystem call below reads.
+  const root = roots.find((r) => abs === r || abs.startsWith(withSep(r))) ?? "";
+  if (!root || !(abs === root || abs.startsWith(withSep(root))))
     return {
       ok: false,
       error: `${abs} is outside the directories a diff may track (home, the projects and worktrees directories, ` +
