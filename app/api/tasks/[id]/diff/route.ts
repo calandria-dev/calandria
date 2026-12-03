@@ -27,7 +27,7 @@ async function currentHead(worktreePath: string): Promise<string | null> {
   }
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const task = getTask(id);
   if (!task) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -37,8 +37,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // The session works in another repository and said so (set_diff_target):
   // diff that one. None of the branch bookkeeping below applies to it, and
   // none of its self-heal writes may run, since they describe the task's own
-  // branch.
-  if (task.diff_target_path) {
+  // branch. `?scope=task` asks for the task's own branch anyway, the pane's
+  // toggle between the tracked repo and the task's worktree.
+  const scope = new URL(req.url).searchParams.get("scope");
+  if (task.diff_target_path && scope !== "task") {
     try {
       return NextResponse.json(await externalTaskDiff(task));
     } catch (e) {

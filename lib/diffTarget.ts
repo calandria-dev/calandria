@@ -3,8 +3,9 @@
 // sibling checkout would otherwise show an empty diff for every task.
 //
 // `set_diff_target` (agent tool) writes it; GET /api/tasks/[id]/diff and the
-// board card's +/- footer read it. Merge, PR, sync, review and reclaim never
-// do: those act on the task's own branch, and an external repo has none.
+// board card's +/- footer read it. The task's own Merge, PR, sync, review and
+// reclaim never do: those act on the task's own branch. The tracked repo's
+// landing actions (commit, merge into its base, push) are lib/diffTargetRepo.ts.
 //
 // DB-only plus read-only git, so pinned SDK-free in tests/importGraph.test.ts.
 import { execFile } from "node:child_process";
@@ -159,8 +160,8 @@ export async function setDiffTargetForAgent(
     task: after,
     text:
       `The Changes pane now tracks ${res.path}, diffed from ${res.base.slice(0, 7)}: committed and uncommitted ` +
-      `changes plus untracked files. Merge and PR actions stay on this task's own branch. Call again with path "" ` +
-      `to switch back.`,
+      `changes plus untracked files. The pane offers Commit, Merge into its base branch and Push for that repo; ` +
+      `this task's own Merge and PR stay on this task's own branch. Call again with path "" to switch back.`,
   };
 }
 

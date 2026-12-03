@@ -1258,6 +1258,24 @@ export function setTaskDiffTarget(id: string, path: string, base: string): void 
     .run(path, path ? base : "", id);
 }
 
+/** The base branch configured for a diff-target repo, or "" for the default. */
+export function getDiffTargetRepoBase(path: string): string {
+  const row = getDb().prepare("SELECT base_branch FROM diff_target_repos WHERE path = ?").get(path) as
+    | { base_branch: string }
+    | undefined;
+  return row?.base_branch ?? "";
+}
+
+/** Record the base branch for a diff-target repo; "" goes back to the default. */
+export function setDiffTargetRepoBase(path: string, baseBranch: string): void {
+  getDb()
+    .prepare(
+      `INSERT INTO diff_target_repos (path, base_branch, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET base_branch = excluded.base_branch, updated_at = excluded.updated_at`
+    )
+    .run(path, baseBranch, Date.now());
+}
+
 /**
  * Write back what GitHub just said about a task's PR, and nothing else, not
  * even `updated_at`, for the reason clearTaskWorktreePath gives.

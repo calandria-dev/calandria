@@ -1337,6 +1337,18 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:n
 .tc-base{font-size:11px;font-weight:600;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue);border-radius:99px;padding:1px 8px;}
 /* The pane diffs a repository other than the task's worktree (set_diff_target). */
 .tc-ext{font-size:11px;font-weight:600;color:var(--amber);border:1px solid var(--amber);border-radius:99px;padding:1px 8px;}
+/* Changes pane with a tracked repo (set_diff_target): the repo toggle above
+   the bars, and the tracked repo's action row (app/DiffTargetActions.tsx). */
+.tcs-scope{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink-2);}
+.tcs-scope button{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);cursor:pointer;}
+.tcs-scope button.on{border-color:var(--accent);color:var(--ink);font-weight:600;}
+.tcs-repo{font-size:11px;font-weight:600;color:var(--ink-2);}
+.dta-bar{background:var(--surface-2);}
+.dta-label{font-size:12px;color:var(--ink-2);}
+.dta-base{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);}
+.dta-base select{font-size:12px;padding:2px 4px;}
+.dta-reset{font-size:11px;border:none;background:none;color:var(--accent);cursor:pointer;padding:0;}
+.dta-dirty{font-size:11px;color:var(--amber);border:none;background:none;cursor:pointer;padding:0;}
 .tc-stat{font-family:var(--mono);font-size:12px;}
 .tc-stat .add,.tc-cnt .add{color:var(--green);}
 .tc-stat .del,.tc-cnt .del{color:var(--red);}

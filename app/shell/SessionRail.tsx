@@ -175,7 +175,7 @@ export function SessionRail({ project, task, sessions, running, reportsContext =
       </div>
       <div className="rail-scroll">
         {tab === "diff" && (
-          <TaskChanges taskId={task.id} taskTitle={task.title} diffTarget={task.diff_target_path ?? ""} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={refreshChanges} onSend={onSend} onResolveWithAI={async (id) => {
+          <TaskChanges taskId={task.id} taskTitle={task.title} diffTarget={task.diff_target_path ?? ""} repoPath={project.repo_path} projectId={project.id} running={running} pr={task} landingMode={project.landing_mode} onMerged={onMerged} onPrCreated={onPrCreated} onSyncChanged={onSyncChanged} refresh={refreshChanges} onSend={onSend} onResolveWithAI={async (id) => {
             const res = await onResolveWithAI(id);
             if (res.resolving) onSwitchToChat();
             return res;
