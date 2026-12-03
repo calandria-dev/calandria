@@ -325,9 +325,25 @@ the task's Changes pane, and the board card's +/- footer, at that repository: co
 uncommitted changes plus untracked files since `base`, which defaults to the repository's HEAD at
 the time of the call. A relative `path` resolves against the session's working directory, and any
 directory inside the repository works. `path` `""` or the task's own worktree switches back, as
-does the pane's **Show task worktree** button. The pane shows no Merge, PR or Sync actions for an
-external diff, since those act on the task's own branch. It applies only to the calling session's
-own task. The repository must sit under the home directory, `CALANDRIA_PROJECTS_DIR`,
+does the pane's **Stop tracking** button. It applies only to the calling session's own task.
+
+With a target set, the pane has a **Repo** toggle between the tracked repository and the task's
+own branch, each named. The task view keeps the task's own Merge, PR and Sync. The tracked view
+adds a row of actions on that repository, each labelled with its name:
+
+- **Commit**: stages every change and commits it with a message you type. Hooks run.
+- **Merge `<branch>` → `<base>`**: merges the checked-out feature branch into the repository's
+  base branch through the same merge the task's own Merge uses (already-merged answer, dirty-tree
+  refusal, conflicts aborted with nothing written). It is refused while the repository has
+  uncommitted changes, and pinned to the branch tip the pane last read. When another checkout of
+  that repository has the base branch open, the merge runs there so its working tree moves too.
+- **Push `<base>`**: a plain, non-force push of the base branch, offered when it has commits its
+  remote lacks. A refused push shows git's output; a credentials refusal adds a hint to switch to
+  the account that repository pushes as (for example with `gh auth switch`).
+
+The base branch defaults to the branch `origin/HEAD` names (else `main` or `master`) and can be
+changed per repository from the row's picker; the choice is stored per repository path, so every
+task tracking that repository shares it. Commit and Merge are refused while a turn is running. The repository must sit under the home directory, `CALANDRIA_PROJECTS_DIR`,
 `CALANDRIA_WORKTREES_DIR`, the directory holding a project's repo, or a directory listed in
 `CALANDRIA_DIFF_TARGET_ROOTS`.
 

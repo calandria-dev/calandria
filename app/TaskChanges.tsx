@@ -10,6 +10,7 @@ import { PrChip, type PrChipTask } from "./shell/PrChip";
 import type { LandingMode, TaskComment } from "@/lib/types";
 import { prMergeBlocker, type PrMergeFacts } from "@/lib/prMerge";
 import { apiFetch } from "./shell/api";
+import { DiffTargetActions } from "./DiffTargetActions";
 
 /** The PR fields this panel reads: what the merge decision needs, plus what the
  *  status chip in the toolbar draws. Both are satisfied by the client's TaskRow,
@@ -566,6 +567,7 @@ export default function TaskChanges({
   onSyncChanged,
   refresh,
   diffTarget = "",
+  repoPath = "",
   onSend,
   landingMode = "merge",
 }: {
@@ -589,6 +591,8 @@ export default function TaskChanges({
   // The task row's diff_target_path. Refetches when the session retargets the
   // pane mid-turn, which no running transition announces.
   diffTarget?: string;
+  // The project's repo_path: names the task's own repo beside a tracked one.
+  repoPath?: string;
   // The task's live PR state, straight off the row (lib/prState.ts keeps it
   // fresh). Carries the whole snapshot, not just the URL, because "Squash &
   // merge PR" is enabled off what GitHub actually says: open, not a draft, no
@@ -603,7 +607,15 @@ export default function TaskChanges({
   // (shouldn't happen in practice); the comment still posts, just unsent.
   onSend?: (text: string) => void;
 }) {
-  const [data, setData] = useState<DiffResp | null>(() => diffCache.get(taskId) ?? null);
+  // With a tracked repo (diffTarget), which repo the pane shows: the tracked
+  // one ("target", the default) or the task's own branch ("task"). The tracked
+  // repo is never cleared by switching; "Stop tracking" does that.
+  const [scope, setScope] = useState<"target" | "task">("target");
+  const taskScope = !!diffTarget && scope === "task";
+  const cacheKey = taskScope ? `${taskId}:task` : taskId;
+  const [data, setData] = useState<DiffResp | null>(() => diffCache.get(cacheKey) ?? null);
+  // Bumped on every diff load, so the tracked repo's action row re-reads with it.
+  const [loadTick, setLoadTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [merging, setMerging] = useState(false);
   const [prBusy, setPrBusy] = useState(false);
@@ -660,19 +672,20 @@ export default function TaskChanges({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await apiFetch(`/api/tasks/${taskId}/diff`, { cache: "no-store" });
+      const r = await apiFetch(`/api/tasks/${taskId}/diff${taskScope ? "?scope=task" : ""}`, { cache: "no-store" });
       const j: DiffResp = await r.json();
       // Errors are worth retrying, not replaying. A pending (not yet isolated)
       // answer is transient, so it is never replayed either.
-      if (!j.error && !j.pending) diffCache.set(taskId, j);
-      else diffCache.delete(taskId);
+      if (!j.error && !j.pending) diffCache.set(cacheKey, j);
+      else diffCache.delete(cacheKey);
       setData(j);
     } catch (e) {
       setData({ isolated: false, files: [], isDirty: false, ahead: 0, error: e instanceof Error ? e.message : String(e) });
     } finally {
       setLoading(false);
+      setLoadTick((n) => n + 1);
     }
-  }, [taskId]);
+  }, [taskId, taskScope, cacheKey]);
 
   useEffect(() => {
     setMergeRes(null);
@@ -687,10 +700,13 @@ export default function TaskChanges({
     setDraft("");
     // Task switched without a remount: show the new task's cached diff (or the
     // skeleton), never the previous task's stale files, while it revalidates.
-    setData(diffCache.get(taskId) ?? null);
+    setData(diffCache.get(cacheKey) ?? null);
     load();
     loadComments();
   }, [taskId, load, loadComments]);
+
+  // A new task opens on the tracked repo again.
+  useEffect(() => { setScope("target"); }, [taskId]);
 
   // The diff moves while the agent works. Refetch when a turn finishes so a
   // just-written change appears without a manual Refresh (same trigger the
@@ -973,16 +989,40 @@ export default function TaskChanges({
       </div>
     );
   }
+  // With a tracked repo, the pane holds two repos: this toggle picks which one
+  // the bars below show and act on, each named, so a Merge can't be mistaken
+  // for the other repo's.
+  const targetName = diffTarget.split(/[\\/]/).filter(Boolean).pop() || diffTarget;
+  const ownName = repoPath.split(/[\\/]/).filter(Boolean).pop() || "task";
+  const scopeBar = diffTarget ? (
+    <div className="tcs-scope" role="group" aria-label="Repository shown">
+      Repo
+      <button className={scope === "target" ? "on" : ""} onClick={() => setScope("target")} title={`The repository the session tracks: ${diffTarget}`}>
+        {targetName} <span className="tcs-repo">tracked</span>
+      </button>
+      <button className={scope === "task" ? "on" : ""} onClick={() => setScope("task")} title="This task's own branch and worktree: its Merge and PR act here">
+        {ownName} <span className="tcs-repo">task branch</span>
+      </button>
+      <span className="tc-spacer" />
+      <button onClick={untrack} disabled={untracking} title="Stop tracking the other repository; the pane shows only the task's own branch">
+        Stop tracking
+      </button>
+    </div>
+  ) : null;
+
   if (!data) return <div className="tc-note">No data.</div>;
-  if (data.error) return <div className="tc-note"><ErrNote onRetry={load}>{data.error}</ErrNote></div>;
+  if (data.error) return <>{scopeBar}<div className="tc-note"><ErrNote onRetry={load}>{data.error}</ErrNote></div></>;
   if (!data.isolated && data.external)
     return (
-      <div className="tc-note">
-        {data.reason}{" "}
-        <button className="tc-btn" onClick={untrack} disabled={untracking}>Show task worktree</button>
-      </div>
+      <>
+        {scopeBar}
+        <div className="tc-note">
+          {data.reason}{" "}
+          <button className="tc-btn" onClick={untrack} disabled={untracking}>Show task worktree</button>
+        </div>
+      </>
     );
-  if (!data.isolated) return <div className="tc-note">{data.reason || "No isolated branch for this task."}</div>;
+  if (!data.isolated) return <>{scopeBar}<div className="tc-note">{data.reason || "No isolated branch for this task."}</div></>;
 
   const merged = !!data.merged_at || !!data.alreadyMerged;
   const totalAdd = data.files.reduce((n, f) => n + f.additions, 0);
@@ -1002,8 +1042,8 @@ export default function TaskChanges({
   const prBlock = pr ? prMergeBlocker(pr) : null;
 
   // Another repository's diff (set_diff_target): what it is, where it lives,
-  // and the way back. No merge, PR or sync here: those act on the task's own
-  // branch, which this diff is not.
+  // and the way back. Its landing actions are DiffTargetActions below; the
+  // task's own Merge and PR are in the task-branch view.
   const ext = data.external;
   const externalBar = ext && (
     <div className="tc-bar">
@@ -1030,15 +1070,15 @@ export default function TaskChanges({
       <button className="tc-btn" onClick={load} disabled={loading || untracking}>
         {loading ? "…" : "Refresh"}
       </button>
-      <button className="tc-btn" onClick={untrack} disabled={untracking} title="Stop tracking this repository and show the task's own worktree">
-        Show task worktree
-      </button>
     </div>
   );
 
   return (
     <div className="tc-root">
-      {externalBar || <div className="tc-bar">
+      {scopeBar}
+      {externalBar && <>{externalBar}<DiffTargetActions taskId={taskId} running={running} refresh={loadTick} onChanged={load} /></>}
+      {!externalBar && <div className="tc-bar">
+        {diffTarget && <span className="tcs-repo" title={`Merge and PR here act on ${repoPath || "this task's repo"}`}>{ownName}</span>}
         <code className="tc-branch">{data.branch}</code>
         <span className="tc-arrow">→ {data.baseLabel}</span>
         {/* A task on a base of its own is the exception worth pointing at; one

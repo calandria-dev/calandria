@@ -885,6 +885,15 @@ export function init(db: Database.Database) {
       last_test     TEXT
     );
 
+    -- Per-repository settings for a repo a task tracks with set_diff_target,
+    -- keyed by the repo's canonical top-level path. base_branch '' means the
+    -- default (the remote's HEAD branch, lib/diffTargetRepo.ts).
+    CREATE TABLE IF NOT EXISTS diff_target_repos (
+      path         TEXT PRIMARY KEY,
+      base_branch  TEXT NOT NULL DEFAULT '',
+      updated_at   INTEGER NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_model_providers_type ON model_providers(type);
     CREATE INDEX IF NOT EXISTS idx_services_project ON services(project_id);
     CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
