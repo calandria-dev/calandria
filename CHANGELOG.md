@@ -8,6 +8,23 @@ detached from the upstream fork network, with the codebase renamed end to end.
 Upstream's copyright and license are retained in [NOTICE](NOTICE) and credited
 in README's "Name and lineage" section; this changelog only covers Calandria.
 
+## [0.32.0](https://github.com/calandria-dev/calandria/compare/v0.31.0...v0.32.0) (2026-12-05)
+
+
+### Features
+
+* **changes:** land work in a set_diff_target repo from the Changes pane ([#708](https://github.com/calandria-dev/calandria/issues/708)) ([14d5e4e](https://github.com/calandria-dev/calandria/commit/14d5e4e0a908608de28322789e69a2e912c8dede))
+
+
+### Dependencies
+
+* **deps:** bump dompurify from 3.4.17 to 3.5.1 in the npm_and_yarn group across 1 directory ([#712](https://github.com/calandria-dev/calandria/issues/712)) ([f4ed4bf](https://github.com/calandria-dev/calandria/commit/f4ed4bff1c81b18a0526ad077a70da39718919ea))
+* **deps:** bump node ([1c82c7d](https://github.com/calandria-dev/calandria/commit/1c82c7dcaaa6205bfa72309185818fc276d85a2d))
+* **deps:** bump node from `5df7998` to `c54438b` in the base-image group ([#709](https://github.com/calandria-dev/calandria/issues/709)) ([1c82c7d](https://github.com/calandria-dev/calandria/commit/1c82c7dcaaa6205bfa72309185818fc276d85a2d))
+* **deps:** refresh agent CLI pins ([#704](https://github.com/calandria-dev/calandria/issues/704)) ([555f26f](https://github.com/calandria-dev/calandria/commit/555f26fa8fbed65f1282e31f7389a6c35f6b4def))
+* **deps:** refresh agent CLI pins ([#714](https://github.com/calandria-dev/calandria/issues/714)) ([bdb815a](https://github.com/calandria-dev/calandria/commit/bdb815ab27e2aff1f7177a1d16c411fae0acf7d3))
+* **deps:** refresh agent CLI pins ([#715](https://github.com/calandria-dev/calandria/issues/715)) ([3570a78](https://github.com/calandria-dev/calandria/commit/3570a78c8b590bee74b0a991ca7129afb440e204))
+
 ## [0.31.0](https://github.com/calandria-dev/calandria/compare/v0.30.0...v0.31.0) (2026-12-02)
 
 
