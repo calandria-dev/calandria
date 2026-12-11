@@ -15,8 +15,8 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
     "@astrojs/starlight": "^0.43.2",
-    "astro": "^7.4.13",
-    "playwright": "^1.65.1",
+    "astro": "^7.4.14",
+    "playwright": "^1.65.2",
     "rehype-mermaid": "^3.0.0",
     "unist-util-visit": "^5.2.0"
   },
