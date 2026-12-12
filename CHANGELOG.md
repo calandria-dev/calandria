@@ -8,6 +8,29 @@ detached from the upstream fork network, with the codebase renamed end to end.
 Upstream's copyright and license are retained in [NOTICE](NOTICE) and credited
 in README's "Name and lineage" section; this changelog only covers Calandria.
 
+## [0.32.0](https://github.com/calandria-dev/calandria/compare/v0.31.0...v0.32.0) (2026-12-12)
+
+
+### Features
+
+* **changes:** land work in a set_diff_target repo from the Changes pane ([#708](https://github.com/calandria-dev/calandria/issues/708)) ([14d5e4e](https://github.com/calandria-dev/calandria/commit/14d5e4e0a908608de28322789e69a2e912c8dede))
+
+
+### Dependencies
+
+* **deps:** bump Codex CLI to 0.175.0 ([#717](https://github.com/calandria-dev/calandria/issues/717)) ([6188131](https://github.com/calandria-dev/calandria/commit/61881319b4727a62c6d2913e2004a0fe1a0ee4b8))
+* **deps:** bump Codex CLI to 0.177.1 ([#721](https://github.com/calandria-dev/calandria/issues/721)) ([4bf0473](https://github.com/calandria-dev/calandria/commit/4bf0473a78d1af4dd5eeefc211d2044cb26f2dda))
+* **deps:** bump dompurify from 3.4.17 to 3.5.1 in the npm_and_yarn group across 1 directory ([#712](https://github.com/calandria-dev/calandria/issues/712)) ([f4ed4bf](https://github.com/calandria-dev/calandria/commit/f4ed4bff1c81b18a0526ad077a70da39718919ea))
+* **deps:** bump minimatch ([35c8663](https://github.com/calandria-dev/calandria/commit/35c86637e1079352a0693259b50ac9bc19520188))
+* **deps:** bump minimatch from 11.0.8 to 11.0.12 in /desktop in the npm_and_yarn group across 1 directory ([#718](https://github.com/calandria-dev/calandria/issues/718)) ([35c8663](https://github.com/calandria-dev/calandria/commit/35c86637e1079352a0693259b50ac9bc19520188))
+* **deps:** bump node ([1c82c7d](https://github.com/calandria-dev/calandria/commit/1c82c7dcaaa6205bfa72309185818fc276d85a2d))
+* **deps:** bump node from `5df7998` to `c54438b` in the base-image group ([#709](https://github.com/calandria-dev/calandria/issues/709)) ([1c82c7d](https://github.com/calandria-dev/calandria/commit/1c82c7dcaaa6205bfa72309185818fc276d85a2d))
+* **deps:** refresh agent CLI pins ([#704](https://github.com/calandria-dev/calandria/issues/704)) ([555f26f](https://github.com/calandria-dev/calandria/commit/555f26fa8fbed65f1282e31f7389a6c35f6b4def))
+* **deps:** refresh agent CLI pins ([#714](https://github.com/calandria-dev/calandria/issues/714)) ([bdb815a](https://github.com/calandria-dev/calandria/commit/bdb815ab27e2aff1f7177a1d16c411fae0acf7d3))
+* **deps:** refresh agent CLI pins ([#715](https://github.com/calandria-dev/calandria/issues/715)) ([3570a78](https://github.com/calandria-dev/calandria/commit/3570a78c8b590bee74b0a991ca7129afb440e204))
+* **deps:** refresh agent CLI pins ([#719](https://github.com/calandria-dev/calandria/issues/719)) ([9247002](https://github.com/calandria-dev/calandria/commit/92470024410d195cf151a6e99e8550e816c5f274))
+* **deps:** refresh agent CLI pins ([#722](https://github.com/calandria-dev/calandria/issues/722)) ([db447cb](https://github.com/calandria-dev/calandria/commit/db447cbbc8848db264ad625a179ae505b7d65566))
+
 ## [0.31.0](https://github.com/calandria-dev/calandria/compare/v0.30.0...v0.31.0) (2026-12-02)
 
 
