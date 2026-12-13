@@ -23,6 +23,8 @@ const PRICES: { prefix: string; input: number; cachedInput: number; output: numb
   // the standard short-context rates; Fast mode raises them, and nothing in
   // the turn's usage says which tier served it, so a Fast turn reads below
   // its true cost.
+  { prefix: "gpt-6.3-astra", input: 8.0, cachedInput: 0.4, output: 40.0 },
+  { prefix: "gpt-6.2-astra", input: 8.0, cachedInput: 0.4, output: 40.0 },
   { prefix: "gpt-6-astra", input: 10.0, cachedInput: 1.0, output: 50.0 },
   { prefix: "gpt-6.2-sol", input: 2.0, cachedInput: 0.1, output: 10.0 },
   { prefix: "gpt-6.1-sol", input: 2.0, cachedInput: 0.1, output: 10.0 },
