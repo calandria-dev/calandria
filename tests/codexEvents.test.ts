@@ -255,6 +255,13 @@ describe("codex cost estimation", () => {
     expect(estimateCostUsd("gpt-6-astra", usage)).not.toBeCloseTo(estimateCostUsd("gpt-5.6-sol", usage), 10);
   });
 
+  it("prices gpt-6.3-astra and gpt-6.2-astra off their own rows", () => {
+    // 6.3 and 6.2 Astra $8/$0.40/$40 per 1M. "gpt-6-astra" is not a prefix of
+    // either id, so without these rows both fall through to the gpt-5 catch-all.
+    expect(estimateCostUsd("gpt-6.3-astra", usage)).toBeCloseTo(8.96, 10); // 4.8 + 0.16 + 4.0
+    expect(estimateCostUsd("gpt-6.2-astra", usage)).toBeCloseTo(8.96, 10);
+  });
+
   it("prices the GPT-6 Sol and Luna rows apart from each other and from Astra", () => {
     // 6.1 Sol $2/$0.10/$10, 6 Sol $2/$0.20/$10, 6 Luna $0.10/$0.01/$0.50 per 1M.
     // "gpt-6-sol" is not a prefix of "gpt-6.1-sol", so each needs its own row.
