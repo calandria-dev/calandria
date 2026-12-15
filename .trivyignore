@@ -35,18 +35,42 @@
 # a locally built image with no ignore file reports /usr/bin/gh with no
 # findings, so both are gone.
 
-# --- npm's own vendored node_modules, bundled inside npm 12.0.2 ---
-# npm 12.0.2 is still npm's newest release (`dist-tags.latest` and `next-12`
-# both point at it, checked 2026-09-15), and it vendors brace-expansion 5.0.7,
-# tar 7.5.19 and ip-address 10.2.0 in its own bundled node_modules. None of
-# this is Calandria's dependency tree: package-lock.json already resolves the
-# app's own ip-address to 10.4.0 (above the 10.3.1 fix for CVE-2026-69192,
-# confirmed via `npm ls ip-address --all`), so the ip-address hit below is
-# npm's bundled copy. The Dockerfile pins `npm install -g npm@12.0.2`; bumping
-# that pin is how these clear.
-# Watch: https://www.npmjs.com/package/npm - a release past 12.0.2.
-# Verified 2026-09-15 against a locally built image.
-CVE-2026-14257
-CVE-2026-69152
-CVE-2026-73566
-CVE-2026-69192
+# --- PRUNED 2026-12-15 ---
+# CVE-2026-14257, CVE-2026-69152 (brace-expansion), CVE-2026-73566 (tar) and
+# CVE-2026-69192 (ip-address) were listed here for npm 12.0.2's bundled copies.
+# The Dockerfile now pins npm 12.2.3, which bundles brace-expansion 5.0.12 and
+# no flagged ip-address, and a scan of its unpacked tarball reports none of the
+# four.
+
+# --- npm's own vendored node_modules, bundled inside npm 12.2.3 ---
+# npm 12.2.3 is npm's newest release (`dist-tags.latest` and `next-12` both
+# point at it, checked 2026-12-15), and it vendors tar 7.5.22 in its own
+# bundled node_modules. That is not Calandria's dependency tree. Each CVE below
+# is fixed only in tar 7.5.24 (CVE-2026-140242), 8.0.2 (CVE-2026-140240) or
+# 8.0.0 (the rest), and no npm release bundles those yet. The Dockerfile pins
+# `npm install -g npm@12.2.3`; bumping that pin is how these clear.
+# Watch: https://www.npmjs.com/package/npm - a release past 12.2.3.
+# Verified 2026-12-15 with `trivy rootfs --severity HIGH,CRITICAL
+# --ignore-unfixed` over the unpacked npm 12.2.3 tarball.
+CVE-2026-140118
+CVE-2026-140119
+CVE-2026-140229
+CVE-2026-140230
+CVE-2026-140231
+CVE-2026-140234
+CVE-2026-140235
+CVE-2026-140236
+CVE-2026-140238
+CVE-2026-140239
+CVE-2026-140240
+CVE-2026-140241
+CVE-2026-140242
+CVE-2026-140244
+CVE-2026-140245
+CVE-2026-140246
+CVE-2026-140247
+CVE-2026-140248
+CVE-2026-140249
+CVE-2026-140250
+CVE-2026-140251
+CVE-2026-140252

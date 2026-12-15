@@ -127,11 +127,11 @@ RUN set -eu; \
 # vendored copies. Pinned rather than @latest, for the same reason
 # CLAUDE_CODE_VERSION/CODEX_VERSION below are pinned.
 #
-# npm 12.0.2 in turn vendors its own newer but still-vulnerable copies of tar,
-# brace-expansion, and ip-address, unfixable here since it is npm's newest
-# release. Tracked in .trivyignore; see that file for the current CVE list and
-# revisit policy. Bumping this pin is how those four clear.
-RUN npm install -g npm@12.0.2 && npm --version
+# npm 12.2.3 in turn vendors tar 7.5.22, which still carries HIGH CVEs fixed
+# only in tar 7.5.24 and 8.x. It is npm's newest release, so this is unfixable
+# here. Tracked in .trivyignore; see that file for the current CVE list and
+# revisit policy. Bumping this pin is how those clear.
+RUN npm install -g npm@12.2.3 && npm --version
 
 # The npm agent CLIs, pinned. A floating `@latest` install would make a
 # supply-chain decision per build and leave no two images alike. Both are ARGs
