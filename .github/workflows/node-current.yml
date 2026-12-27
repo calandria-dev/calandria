@@ -264,7 +264,7 @@ jobs:
           # inferring it from what is on disk. That is the whole contract of the
           # step above stated as a measurement: the fallback order is
           # build/Release, build/Debug, prebuilds/<triple>, so on Windows a
-          # compiled pty.node SHADOWS the bundled one and every check that only
+          # compiled conpty.node SHADOWS the bundled one and every check that only
           # looks at prebuilds/ would still pass. lib/utils is internal to
           # node-pty, so its absence is reported and skipped rather than failing
           # the run — this lane is unattended and the disk check above is the
@@ -272,6 +272,10 @@ jobs:
           export PTY_EXPECT_DIR="$expect_dir"
           cat > pty-smoke.cjs <<'EOF'
           const pty = require("node-pty");
+
+          // node-pty names its binary per platform. The Windows package has
+          // conpty.node and no pty.node.
+          const nativeModule = process.platform === "win32" ? "conpty" : "pty";
 
           // EVERY exit here is explicit, including the successful one, because
           // on Windows this script does not end on its own: once a pty has been
@@ -297,7 +301,7 @@ jobs:
             let utils;
             try { utils = require("node-pty/lib/utils"); } catch { return null; }
             if (typeof utils.loadNativeModule !== "function") return null;
-            return utils.loadNativeModule("pty").dir.replace(/\\/g, "/");
+            return utils.loadNativeModule(nativeModule).dir.replace(/\\/g, "/");
           }
 
           function main() {
@@ -306,9 +310,9 @@ jobs:
             if (dir === null) {
               console.log("note: node-pty/lib/utils.loadNativeModule is gone upstream; skipped the loaded-directory check");
             } else if (!dir.includes(expected)) {
-              return finish(1, "node-pty loaded pty.node from " + dir + ", but this platform's contract is " + expected + ". The loader prefers build/Release over prebuilds/, so a stray compiled binary shadows the bundled one.");
+              return finish(1, "node-pty loaded " + nativeModule + ".node from " + dir + ", but this platform's contract is " + expected + ". The loader prefers build/Release over prebuilds/, so a stray compiled binary shadows the bundled one.");
             } else {
-              console.log("node-pty loaded pty.node from " + dir + " (expected " + expected + ")");
+              console.log("node-pty loaded " + nativeModule + ".node from " + dir + " (expected " + expected + ")");
             }
 
             const isWin = process.platform === "win32";
