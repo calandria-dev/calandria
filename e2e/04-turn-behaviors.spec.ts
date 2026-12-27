@@ -333,9 +333,10 @@ test("a running command's output streams into its tool row's peek", async ({ pag
   await sendMessage(request, task.id);
 
   const peek = page.locator(".msg-tool .tpeek-pre");
-  await expect(peek).toContainText("line-01", { timeout: 20_000 });
-  // Still mid-command: fifteen more lines are nearly five seconds away, so the
-  // peek grew from the deltas rather than from the settled result.
+  // Any line: the peek keeps the last few, so each one scrolls out in about 1.5s.
+  await expect(peek).toContainText(/line-\d\d/, { timeout: 20_000 });
+  // Still mid-command, so the peek grew from the deltas rather than from the
+  // settled result.
   await expect(page.getByText("Mock turn complete")).toBeHidden();
 
   await waitForIdle(request, task.id);
@@ -359,4 +360,28 @@ test("a running command's output streams into its tool row's peek", async ({ pag
   await group.click();
   await expect(group).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".tgrp-rows .msg-tool .tool", { hasText: "mock-command" })).toBeVisible();
+});
+
+test("a turn started outside this tab keeps its tool calls open without the global stream", async ({ page, request }) => {
+  // The task's own stream has to be enough to know the turn is live. Blocking
+  // the global one reproduces the case where it reports the start too late.
+  const LINES = Array.from({ length: 10 }, (_, i) => `row-${i}`);
+  const task = await createTask(request, {
+    projectId,
+    title: "Started elsewhere",
+    description: `e2e:output=${LINES.join("|")}`,
+  });
+  await page.route("**/api/events", (route) => route.abort());
+  await gotoApp(page);
+  await page.getByText(PROJECT).first().click();
+  const opened = page.waitForResponse((r) => r.url().endsWith(`/api/tasks/${task.id}/messages`) && r.ok());
+  await page.getByText("Started elsewhere").first().click();
+  await opened;
+  await sendMessage(request, task.id);
+
+  await expect(page.locator(".msg-tool .tpeek-pre")).toContainText(/row-\d/, { timeout: 20_000 });
+  await expect(page.locator(".tgrp-h")).toHaveCount(0);
+
+  await waitForIdle(request, task.id);
+  await expect(page.locator(".tgrp-h")).toContainText("2 tool calls");
 });

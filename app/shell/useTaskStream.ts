@@ -187,6 +187,14 @@ export function useTaskStream({ selTask, selProjRef, setTaskRunning, setTasks, s
       return;
     }
     if (ROW_EVENTS.has(ev.type)) dropLive(taskId);
+    // Both events mean the model is working, and the server records that before
+    // it publishes them. The global stream reports the same change over a second
+    // connection, with no ordering between the two. When it came second, the
+    // turn's first tool rows were taken for a finished turn's and stayed folded.
+    if (ev.type === "user" || ev.type === "background_resumed") {
+      setTaskRunning(taskId, true);
+      setTasks((prev) => prev.map((x) => (x.id === taskId && x.background_pending ? { ...x, background_pending: 0, background_note: "" } : x)));
+    }
     if (ev.type === "user") upsertMsg(taskId, { id: ev.msgId, role: "user", content: ev.content, generation: gen, ts: ev.ts });
     else if (ev.type === "queued") upsertMsg(taskId, { id: ev.msgId, role: "queued", content: ev.content, generation: gen, ts: ev.ts });
     else if (ev.type === "dequeued") removeMsg(taskId, ev.msgId);
