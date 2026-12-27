@@ -8,6 +8,14 @@ detached from the upstream fork network, with the codebase renamed end to end.
 Upstream's copyright and license are retained in [NOTICE](NOTICE) and credited
 in README's "Name and lineage" section; this changelog only covers Calandria.
 
+## [0.32.1](https://github.com/calandria-dev/calandria/compare/v0.32.0...v0.32.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **server:** keep idle connections open for two minutes ([#758](https://github.com/calandria-dev/calandria/issues/758)) ([a6c305a](https://github.com/calandria-dev/calandria/commit/a6c305a2e002a80946c5971085a31b375efb18c2)), refs [#743](https://github.com/calandria-dev/calandria/issues/743)
+* **ui:** keep a running turn's tool calls open when it starts elsewhere ([#757](https://github.com/calandria-dev/calandria/issues/757)) ([3d8af4c](https://github.com/calandria-dev/calandria/commit/3d8af4c454f33943e9a7915eb5a9e4c1571c7eaa)), refs [#706](https://github.com/calandria-dev/calandria/issues/706)
+
 ## [0.32.0](https://github.com/calandria-dev/calandria/compare/v0.31.0...v0.32.0) (2026-12-26)
 
 
