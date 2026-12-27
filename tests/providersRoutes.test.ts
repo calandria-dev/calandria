@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { beforeEach, afterEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/lib/db";
+import { clearEndpointProbeCache } from "@/lib/modelEndpoint";
 import { createProject, createTask } from "@/lib/store";
 import { createSchedule } from "@/lib/schedule/store";
 import { createRunbook } from "@/lib/runbooks/store";
@@ -27,6 +28,7 @@ const bodyOf = async (response: Response) => (await response.json()) as Record<s
 let originalFetch: typeof globalThis.fetch;
 
 beforeEach(() => {
+  clearEndpointProbeCache();
   getDb().prepare("DELETE FROM model_providers").run();
   getDb().prepare("DELETE FROM runbooks").run();
   getDb().prepare("DELETE FROM schedules").run();

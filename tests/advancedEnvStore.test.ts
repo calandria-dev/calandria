@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -20,6 +21,8 @@ const SECRET_VALUE = "synthetic-sentinel-9f2a";
 const SECRET_NAME = "MY_SYNTHETIC_TOKEN";
 
 function reset() {
+  // Some tests write the file directly, before the store has made its directory.
+  fs.mkdirSync(path.dirname(environmentFilePath()), { recursive: true });
   fs.rmSync(environmentFilePath(), { force: true });
   setRuntimeStateAdapter(null);
   setStoreIo(null);

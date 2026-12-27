@@ -58,6 +58,7 @@ function providerTypesFor(environment: EnvironmentId): ProviderType[] {
 
 const originalPath = process.env.PATH;
 const originalHome = process.env.HOME;
+const originalAgyPath = process.env.AGY_CLI_PATH;
 
 beforeEach(() => {
   getDb().prepare("DELETE FROM model_providers").run();
@@ -69,7 +70,8 @@ afterEach(() => {
   else process.env.PATH = originalPath;
   if (originalHome === undefined) delete process.env.HOME;
   else process.env.HOME = originalHome;
-  delete process.env.AGY_CLI_PATH;
+  if (originalAgyPath === undefined) delete process.env.AGY_CLI_PATH;
+  else process.env.AGY_CLI_PATH = originalAgyPath;
 });
 
 describe("environment provider capabilities", () => {
@@ -130,6 +132,8 @@ describe("agent installation and provider response", () => {
     if (process.platform !== "win32") fs.chmodSync(agy, 0o755);
     process.env.PATH = bin;
     process.env.HOME = home;
+    // tests/setup.ts pins this to a missing file, which would win over PATH.
+    delete process.env.AGY_CLI_PATH;
 
     expect(detectAgentInstallation("gemini")).toEqual({ installed: true, installedVersion: "9.8.7" });
 
