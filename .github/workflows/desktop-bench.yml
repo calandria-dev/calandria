@@ -26,7 +26,7 @@
 # structural defence is a file that has no `pull_request` trigger AT ALL. An
 # `if:` on a job in test.yml would be one careless edit away from that, and
 # would also have to be kept in step with four other gate expressions. Here the
-# trigger list is two lines and the property is obvious on sight.
+# only trigger is `workflow_dispatch` and the property is obvious on sight.
 # docs/DESKTOP_E2E.md §5 records the rest of the non-negotiables (ephemeral
 # registration, snapshot rollback, its own credentials, excluded from backups).
 #
@@ -35,13 +35,16 @@
 # `sudo dpkg` for the install step. Both come from the `desktop_bench` role in
 # ansible-orion — fix drift by re-running the playbook, not by hand.
 #
+# No runner carries the `desktop-bench` label, so a dispatched run stays queued
+# until GitHub cancels it after 24 hours. Register a runner before you add a
+# `schedule` trigger.
+#
 # EXPECT `10-bench-tray` TO BE RED ON THE FIRST RUN, and read it before blaming
 # the shell. xfce4-panel 4.18.4's `systray` plugin crashes when Electron
 # registers a status icon (measured 2026-08-28, reproduced with a nine-line
 # Electron app), so the bench's status area disappears mid-launch and the tray
 # specs cannot find the icon. The spec says exactly that in its failure message.
-# The bench-side fix is tracked in infra-claude alongside registering this
-# runner; docs/DESKTOP_E2E.md §6 has the measurement.
+# docs/DESKTOP_E2E.md §6 has the measurement.
 #
 # `04-db-lock` is red too as of 2026-08-28, and that one is NOT a bench fact —
 # it fails identically under `xvfb-run` on the hosted `desktop` job. A sidecar
@@ -51,13 +54,6 @@
 name: Desktop bench (native integration)
 
 on:
-  schedule:
-    # 03:37 UTC nightly. Off the top of the hour (GitHub queues scheduled
-    # workflows there) and clear of publish-image.yml's 09:23, so the two never
-    # contend. Nightly rather than weekly because this is the one lane whose
-    # substrate — a VM, a desktop session, a panel — can rot without anybody
-    # touching the repo.
-    - cron: "37 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -72,9 +68,9 @@ concurrency:
 jobs:
   bench:
     name: Desktop bench (Electron, real session)
-    # Belt and braces on top of the trigger list: a fork that leaves scheduled
-    # workflows enabled would otherwise queue this nightly against runner labels
-    # it does not have, and every run would sit pending rather than fail.
+    # Belt and braces on top of the trigger list: a dispatch on a fork would
+    # otherwise queue against runner labels the fork does not have, and the run
+    # would sit pending.
     if: github.repository == 'calandria-dev/calandria'
     runs-on: [self-hosted, linux, x64, desktop-bench]
     # Two full passes of the window suite (dev shell, then the installed .deb)
@@ -136,9 +132,9 @@ jobs:
         working-directory: desktop
         run: |
           npm run payload -- --no-build
-          # `--publish never`: this lane fires on a schedule, so there is no
+          # `--publish never`: this lane runs on dispatch, so there is no
           # GITHUB_BASE_REF to make electron-publish skip publishing, and `deb`
-          # is a real artifact to announce. Without the flag every nightly run
+          # is a real artifact to announce. Without the flag every run
           # ends on "GitHub Personal Access Token is not set" after a
           # forty-minute build. desktop/electron-builder.cjs explains the policy.
           npx electron-builder --linux dir deb --publish never

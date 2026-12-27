@@ -197,7 +197,7 @@ DISPLAY=:1 CALANDRIA_DESKTOP_BENCH=1 npm run test:desktop:window
 | `desktop` | `ubuntu-24.04` (`.github/workflows/test.yml`) | Same as `e2e`: main, dispatch, or the `e2e` label |
 | `windows-desktop` | `windows-latest` (`.github/workflows/test.yml`) | Same as `e2e`: main, dispatch, or the `e2e` label |
 | `macos-desktop` | `macos-latest` (`.github/workflows/test.yml`) | Weekly cron, dispatch, or the `macos` label; does **not** ride the shared `e2e` label |
-| bench | self-hosted, labels `self-hosted, linux, x64, desktop-bench` (`.github/workflows/desktop-bench.yml`) | `workflow_dispatch` + nightly cron `37 3 * * *`; **no `pull_request` trigger** |
+| bench | self-hosted, labels `self-hosted, linux, x64, desktop-bench` (`.github/workflows/desktop-bench.yml`) | `workflow_dispatch` only; **no `pull_request` trigger**. No runner is registered (§5) |
 
 **Viewport clamping on hosted runners.** Each shell gets its own
 `CALANDRIA_WINDOW_STATE_FILE` under its instance root (`fixtures.ts`), so every launch starts at
@@ -217,22 +217,22 @@ xvfb-run -a -s "-screen 0 1024x768x24"   # with openbox running inside it
 
 ## 5. The bench VM
 
+No bench VM exists at present. The bench-only specs (`09`, `10`, `11`) need a machine set up as
+follows.
+
 | | |
 |-|-|
-| Host | `calandria-desktop-bench`, 192.168.3.70 (VLAN 3), VMID 3050 |
-| Spec | Ubuntu 24.04, 4 vCPU / 8 GiB / 60 GiB on `ceph-ssd` |
-| Placement | HA-enabled with no placement rule; floats across all four Orion nodes |
+| Spec | Ubuntu 24.04, 4 vCPU / 8 GiB / 60 GiB |
 | Session | Xfce on `:1`: xfwm4, xfce4-panel with an explicit `systray` plugin, dunst |
 | Rendering | llvmpipe, `LIBGL_ALWAYS_SOFTWARE=1` |
 | Installed | node v22.23.2, npm 10.9.8, gh 2.98.0, Docker 29.7.2, xvfb, Chromium's shared-library set |
-| Rebuilt by | The `desktop_bench` role in `ansible-orion`. Fix drift by re-running the playbook, not by hand |
-| Runner | Not registered as a GitHub Actions runner. `desktop-bench.yml`'s `workflow_dispatch` and nightly cron both queue and time out after 24h with no runner to claim them; run the suite on the VM by hand instead (§2 recipes, over the Access connection below) |
-| Backups | Excluded from the nightly vzdump job |
+| Built by | The `desktop_bench` role in `ansible-orion`. Fix drift by re-running the playbook, not by hand |
+| Runner | None registered. A `desktop-bench.yml` run queues and is cancelled after 24h with no runner to claim it; run the suite on the VM by hand instead (§2 recipes, over the Access connection below) |
 
 ### Access
 
 ```bash
-ssh -L 5901:localhost:5901 penmoid@192.168.3.70
+ssh -L 5901:localhost:5901 <bench-host>
 vncviewer localhost:5901
 ```
 
@@ -277,10 +277,6 @@ session's daemons on it. Read the address the session actually publishes to
 pkill -9 -x xfce4-panel; pkill -9 -x wrapper-2.0
 sleep 2; (setsid nohup xfce4-panel >/dev/null 2>&1 &)
 ```
-
-**Egress.** VLAN 3 egress to the public internet is open, subnet-wide. If a CI job on the bench
-sees an intermittent dropped connection, check Suricata/IPS alerts (VLAN 3 runs IPS in active
-blocking mode) before assuming a config problem.
 
 ## 6. Known issues
 
