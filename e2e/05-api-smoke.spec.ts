@@ -77,3 +77,8 @@ test("deletes are hard: task then project", async ({ request }) => {
   const projects = await (await request.get("/api/projects")).json();
   expect(projects.find((p: { id: string }) => p.id === project.id)).toBeUndefined();
 });
+
+test("the server advertises an idle timeout longer than proxies keep connections pooled", async ({ request }) => {
+  const res = await request.get("/api/agents");
+  expect(res.headers()["keep-alive"]).toBe("timeout=120");
+});

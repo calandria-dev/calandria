@@ -374,6 +374,11 @@ Promise.all([prepared, cfAccessImport, localOriginImport, serviceRouterImport, e
     }
   }
 
+  // Node closes an idle connection after 5s by default. A client or proxy that
+  // reuses one at that moment gets ECONNRESET. Common proxies keep idle upstream
+  // connections for 60 to 90s, so hold them longer than that.
+  server.keepAliveTimeout = 120_000;
+
   server.listen(port, hostname, () => {
     // Local clients find this instance through the lock sidecar (lib/db-lock.mjs).
     const wildcard = ["0.0.0.0", "::", "[::]"].includes(hostname);
