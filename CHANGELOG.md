@@ -8,6 +8,15 @@ detached from the upstream fork network, with the codebase renamed end to end.
 Upstream's copyright and license are retained in [NOTICE](NOTICE) and credited
 in README's "Name and lineage" section; this changelog only covers Calandria.
 
+## [0.32.2](https://github.com/calandria-dev/calandria/compare/v0.32.1...v0.32.2) (2026-12-31)
+
+
+### Dependencies
+
+* **deps:** bump minimatch ([3c0af23](https://github.com/calandria-dev/calandria/commit/3c0af23c4d211693d587f5ab2ec13779edc4a22c))
+* **deps:** bump minimatch from 11.0.12 to 11.0.31 in /desktop ([#762](https://github.com/calandria-dev/calandria/issues/762)) ([3c0af23](https://github.com/calandria-dev/calandria/commit/3c0af23c4d211693d587f5ab2ec13779edc4a22c))
+* **deps:** bump ws to 8.23.4 and js-yaml to 4.3.3 for security advisories ([#764](https://github.com/calandria-dev/calandria/issues/764)) ([3f41ac3](https://github.com/calandria-dev/calandria/commit/3f41ac3667def9a614f224df6a85afeaf32e21b8))
+
 ## [0.32.1](https://github.com/calandria-dev/calandria/compare/v0.32.0...v0.32.1) (2026-12-27)
 
 
