@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 // Decides whether the open release-please PR may merge itself. It may only
 // when every commit on main since the last `v*` tag is a dependency bump made

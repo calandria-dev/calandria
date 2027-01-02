@@ -3,14 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "calandria.dev \u2014 the project's public site. Built and deployed to Cloudflare Pages by .github/workflows/website.yml; shares nothing with the app build.",
+  "description": "calandria.dev — the project's public site. Built and deployed to Cloudflare Pages by .github/workflows/website.yml; shares nothing with the app build.",
   "engines": {
     "node": ">=22.19"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview"
+    "predev": "node ../scripts/sync-meta.cjs && astro dev",
+    "dev": "node ../scripts/sync-meta.cjs && astro dev",
+    "prebuild": "node ../scripts/sync-meta.cjs && astro build",
+    "build": "node ../scripts/sync-meta.cjs && astro build",
+    "preview": "node ../scripts/sync-meta.cjs && astro preview",
+    "preinstall": "node ../scripts/sync-meta.cjs",
+    "postinstall": "node ../scripts/sync-meta.cjs",
+    "prepublishOnly": "node ../scripts/sync-meta.cjs",
+    "prepack": "node ../scripts/sync-meta.cjs",
+    "prepublish": "node ../scripts/sync-meta.cjs",
+    "postpublish": "node ../scripts/sync-meta.cjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",

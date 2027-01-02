@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 // The `Audit (npm)` job's command, wrapped so that a registry failure reads as
 // "could not check" and an advisory still reds the job (issue #207).
