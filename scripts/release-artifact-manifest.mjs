@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 
 import crypto from "node:crypto";

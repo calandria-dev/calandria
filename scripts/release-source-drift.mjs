@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 // Lists the packaged-app inputs that differ between two commits, one path per
 // line. The desktop release promotes installers built from the release PR head

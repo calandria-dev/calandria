@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 // Re-adds "gypfile": false to package-lock.json entries that need it. npm
 // never writes this field into a lockfile entry (npm/cli#9837, fix PR

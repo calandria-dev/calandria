@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 // Checks the Dockerfile's and package.json's pinned versions against upstream.
 // Four npm packages are bumped by pull request as soon as the registry's
